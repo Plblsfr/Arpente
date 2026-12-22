@@ -22,8 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -75,6 +73,7 @@ fun Carte(trace: List<PointTrace>, suivre: Boolean, modifier: Modifier = Modifie
     val vue = remember {
         MapLibre.getInstance(contexte)
         MapView(contexte, MapLibreMapOptions.createFromAttributes(contexte).textureMode(true)).apply {
+            contentDescription = "Carte de la sortie"
             onCreate(null)
             setOnTouchListener { v, e ->
                 if (e.actionMasked == MotionEvent.ACTION_DOWN) v.parent.requestDisallowInterceptTouchEvent(true)
@@ -138,7 +137,7 @@ fun Carte(trace: List<PointTrace>, suivre: Boolean, modifier: Modifier = Modifie
 
     Column(modifier) {
         Surface(Modifier.weight(1f).fillMaxWidth(), shape = MaterialTheme.shapes.large, border = contour()) {
-            AndroidView({ vue }, Modifier.semantics { contentDescription = "Carte de la sortie" })
+            AndroidView({ vue })
         }
         Text(
             if (enLigne(contexte)) "© IGN, Plan IGN" else "Hors connexion, seules les zones déjà vues s'affichent. © IGN, Plan IGN",
