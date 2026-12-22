@@ -176,14 +176,19 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
         acceptee = p
         vitesseMs = p.vitesseMs ?: filtre.vitesseMs
         val seuil = if (p.vitesseMs != null) sport.seuilMouvementMs else max(sport.seuilMouvementMs * 1.5, if (sport.pedestre) 0.0 else 1.2)
-        val enMouvement = vitesseMs >= seuil
+        val cadence = if (sport.pedestre) pas.cadencePasMin(p.tempsMs) else null
+        val enMouvement = when {
+            cadence == null -> vitesseMs >= seuil
+            cadence >= CADENCE_MARCHE_PAS_MIN -> true
+            else -> vitesseMs >= 2 * seuil
+        }
         val position = filtre.position
         var depart = ancre ?: position
 
         if (enMouvement) {
             dureeMouvementMs += dt
             val arret = immobileDepuisMs
-            if (arret != null && p.tempsMs - arret >= ARRET_FRANC_MS && depart.distanceM(position) < pasImmobile(p)) {
+            if (arret != null && p.tempsMs - arret >= ARRET_FRANC_MS && depart.distanceM(position) < max(8.0, 2 * p.precisionM)) {
                 depart = position
                 ancre = position
             }
@@ -220,7 +225,8 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
         dureeSansGpsMs += duree
         val ligne = (ancre ?: return).distanceM(Coordonnees(p.latitude, p.longitude))
         val dureeS = duree / 1000.0
-        val directe = if (ligne < max(40.0, 3 * p.precisionM) || ligne / dureeS > sport.vitesseMaxMs) 0.0 else ligne
+        val minimum = if (duree < COUPURE_LONGUE_MS) max(8.0, 2 * p.precisionM) else max(40.0, 3 * p.precisionM)
+        val directe = if (ligne < minimum || ligne / dureeS > sport.vitesseMaxMs) 0.0 else ligne
         crediterDistanceEstimee(max(directe, distanceSansPosition(dureeS)), duree, p.tempsMs)
     }
 
@@ -325,11 +331,13 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
 
     private companion object {
         const val SEUIL_PERTE_MS = 10_000L
+        const val COUPURE_LONGUE_MS = 60_000L
         const val PRECISION_BONNE_M = 20.0
         const val PRECISION_MAX_M = 50.0
         const val ATTENTE_PRECISION_MS = 15_000L
         const val ARRET_FRANC_MS = 10_000L
         const val REJETS_MAX = 4
+        const val CADENCE_MARCHE_PAS_MIN = 40.0
         const val CADENCE_MIN_PAS_S = 0.5
         const val FOULEE_DEFAUT_M = 0.7
         const val DENIVELE_COUPURE_MIN_M = 15.0

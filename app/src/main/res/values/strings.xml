@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Arpente</string>
+    <string name="canal_enregistrement">Enregistrement en cours</string>
+    <string name="canal_alerte">Enregistrement interrompu</string>
+</resources>
