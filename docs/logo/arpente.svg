@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<title>arpente</title>
+<path fill="#3a3550" stroke="#3a3550" stroke-width="12" stroke-linejoin="round" d="M22 220L82 34L128 104L174 34L234 220Z"/>
+<path fill="#fde8ef" stroke="#fde8ef" stroke-width="4" stroke-linejoin="round" d="M82 42L104 76L92 86L82 76L70 88L66 90ZM174 42L190 90L186 88L174 76L164 86L152 76Z"/>
+<path fill="#fde8ef" d="M128 112C166 112 184 136 184 162C184 192 160 208 128 208C96 208 72 192 72 162C72 136 90 112 128 112Z"/>
+<circle cx="107" cy="150" r="9" fill="#101010"/><circle cx="149" cy="150" r="9" fill="#101010"/>
+<circle cx="109.7" cy="146.8" r="2.9" fill="#fff"/><circle cx="151.7" cy="146.8" r="2.9" fill="#fff"/>
+<path fill="#101010" stroke="#101010" stroke-width="0.8" stroke-linejoin="round" d="M120.3 167L128 164.8L135.7 167L128 177Z"/>
+<path d="M128 177Q122.5 187 111.5 182.5M128 177Q133.5 187 144.5 182.5" fill="none" stroke="#3a3550" stroke-width="5.5" stroke-linecap="round"/>
+</svg>
