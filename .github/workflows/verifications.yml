@@ -64,11 +64,17 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: ./gradlew :e2e:connectedDebugAndroidTest
+          script: ./gradlew :e2e:connectedDebugAndroidTest; code=$?; adb pull /data/local/tmp/captures captures; exit $code
+      - name: Montrer les captures
+        if: always() && matrix.api == 34
+        run: |
+          for f in captures/*.png; do echo "DEBUT $f"; base64 -w 4000 "$f"; echo "FIN $f"; done
       - name: Compter les tests exécutés
         run: grep -rhoE '<testsuite [^>]*|<testcase name="[^"]*' e2e/build/outputs/androidTest-results --include='*.xml'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: e2e-${{ matrix.api }}
-          path: e2e/build/reports
+          path: |
+            e2e/build/reports
+            captures

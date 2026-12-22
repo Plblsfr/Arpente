@@ -66,6 +66,10 @@ class SortieE2eTest {
         voir(By.textStartsWith("Recherche du GPS"))
         rouler(15)
         voir(By.text("GPS actif"))
+        toucher(By.text("Carte"))
+        voir(By.desc("Carte de la sortie"))
+        rouler(5)
+        toucher(By.text("Chiffres"))
 
         appareil.pressHome()
         appareil.sleep()
@@ -115,14 +119,26 @@ class SortieE2eTest {
         toucher(By.textStartsWith("Démo ski"))
         voir(By.textStartsWith("GPS perdu. L'altitude"), 40_000)
         voir(By.text("GPS actif"), 20_000)
+        toucher(By.text("Carte"))
+        voir(By.desc("Carte de la sortie"))
         Thread.sleep(75_000)
+        capturer("carte_direct")
         terminer()
         voir(By.textStartsWith("Une coupure GPS"))
+        voir(By.desc("Carte de la sortie"))
+        Thread.sleep(8_000)
+        capturer("carte_detail")
         appareil.findObject(By.scrollable(true)).scrollUntil(
             Direction.DOWN,
             Until.hasObject(By.textStartsWith("Remontée mécanique")),
         )
         voir(By.textStartsWith("Descente"))
+        appareil.findObject(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.hasObject(By.text("Partager")))
+        toucher(By.text("Partager"))
+        voir(By.text(Pattern.compile("arpente-ski-.*\\.gpx")))
+        capturer("partage")
+        appareil.pressBack()
+        voir(By.text("Partager"))
     }
 
     private fun simulerGps() {
@@ -183,9 +199,15 @@ class SortieE2eTest {
             "Introuvable : $cible\n" + ByteArrayOutputStream().also(appareil::dumpWindowHierarchy),
         )
 
+    private fun capturer(nom: String) {
+        shell("mkdir -p $CAPTURES")
+        shell("screencap -p $CAPTURES/$nom.png")
+    }
+
     private fun shell(commande: String) = appareil.executeShellCommand(commande)
 
     private companion object {
         const val APP = "fr.plbls.arpente.debug"
+        const val CAPTURES = "/data/local/tmp/captures"
     }
 }
