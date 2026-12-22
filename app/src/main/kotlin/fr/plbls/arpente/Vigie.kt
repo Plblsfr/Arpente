@@ -14,15 +14,31 @@ import androidx.core.app.NotificationCompat
 private const val DELAI_MS = 5 * 60_000L
 const val CANAL_ALERTE = "alerte"
 const val ALERTE_ID = 2
+const val SORTIE_INTERROMPUE = "Votre sortie s'est interrompue. Ouvrez Arpente pour la reprendre."
 
 class Vigie : BroadcastReceiver() {
     @SuppressLint("UnsafeProtectedBroadcastReceiver")
     override fun onReceive(contexte: Context, intent: Intent) {
         if (ServiceEnregistrement.enCours.value != null || depot(contexte).interrompue() == null) return
-        alerter(contexte, "Votre sortie s'est interrompue. Ouvrez Arpente pour la reprendre.")
+        alerter(contexte, SORTIE_INTERROMPUE)
     }
 
     companion object {
+        private var plantagesSurveilles = false
+
+        fun surveillerPlantages(contexte: Context) {
+            if (plantagesSurveilles) return
+            plantagesSurveilles = true
+            val suivant = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { fil, erreur ->
+                try {
+                    if (ServiceEnregistrement.enCours.value != null) alerter(contexte, SORTIE_INTERROMPUE)
+                } finally {
+                    suivant?.uncaughtException(fil, erreur)
+                }
+            }
+        }
+
         private fun reveil(contexte: Context) =
             PendingIntent.getBroadcast(contexte, 0, Intent(contexte, Vigie::class.java), PendingIntent.FLAG_IMMUTABLE)
 

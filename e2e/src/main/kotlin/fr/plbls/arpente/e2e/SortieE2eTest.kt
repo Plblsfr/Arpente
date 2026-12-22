@@ -40,6 +40,7 @@ class SortieE2eTest {
     @Before
     fun preparer() {
         shell("settings put global hide_error_dialogs 1")
+        appareil.findObject(By.res("android:id/aerr_close"))?.click()
         shell("pm clear $APP")
         buildList {
             add("ACCESS_FINE_LOCATION")
@@ -191,7 +192,7 @@ class SortieE2eTest {
         val fin = SystemClock.elapsedRealtime() + 90_000
         var notifications = ""
         while (SystemClock.elapsedRealtime() < fin && "s'est interrompue" !in notifications && "Pause" !in notifications) {
-            Thread.sleep(2_000)
+            Thread.sleep(5_000)
             notifications = shell("dumpsys notification --noredact").lines().filter { APP in it || "android.t" in it || "actions" in it || "] \"" in it }.joinToString("\n")
         }
         assertTrue(notifications, "s'est interrompue" in notifications || "Pause" in notifications)

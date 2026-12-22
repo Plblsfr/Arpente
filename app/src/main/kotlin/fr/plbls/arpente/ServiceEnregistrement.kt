@@ -54,6 +54,8 @@ class ServiceEnregistrement : Service() {
         }
     }
 
+    override fun onCreate() = Vigie.surveillerPlantages(applicationContext)
+
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -88,7 +90,7 @@ class ServiceEnregistrement : Service() {
         }
         val interrompue = depot(this).interrompue() ?: return
         if (!passerAuPremierPlan()) {
-            alerter(this, "Votre sortie s'est interrompue. Ouvrez Arpente pour la reprendre.")
+            alerter(this, SORTIE_INTERROMPUE)
             return
         }
         val horloge = Horloge(interrompue.derniereMs)
