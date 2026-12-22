@@ -1,7 +1,13 @@
 package fr.plbls.arpente
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -13,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import fr.plbls.arpente.moteur.PointTrace
 import fr.plbls.arpente.moteur.Resume
 import fr.plbls.arpente.moteur.SortieInterrompue
 import fr.plbls.arpente.moteur.Sport
@@ -43,6 +50,10 @@ class EcransTest {
 
     private fun capturer(nom: String) =
         regle.onRoot().captureRoboImage("build/captures/$nom.png", RoborazziOptions())
+
+    @Composable
+    private fun FausseCarte(trace: List<PointTrace>, modifier: Modifier) =
+        Box(modifier.fillMaxWidth().background(Color.LightGray)) { Text("Carte de ${trace.size} points") }
 
     @Composable
     private fun Accueil(
@@ -98,7 +109,7 @@ class EcransTest {
     @Test
     fun `terminer demande une confirmation`() {
         var fini = false
-        afficher { EcranEnregistrement(EnCours("1", sortieSimulee(Sport.RANDO, 800).bilan, false), {}, { fini = true }) }
+        afficher { EcranEnregistrement(EnCours("1", sortieSimulee(Sport.RANDO, 800).bilan, false), {}, { fini = true }, { t, m -> FausseCarte(t, m) }) }
         regle.onNodeWithText("Terminer").performClick()
         regle.onNodeWithText("Continuer").performClick()
         assertFalse(fini)
@@ -109,15 +120,31 @@ class EcransTest {
 
     @Test
     fun `ski en direct`() {
-        afficher { EcranEnregistrement(EnCours("1", sortieSimulee(Sport.SKI, 500).bilan, false), {}, {}) }
+        afficher { EcranEnregistrement(EnCours("1", sortieSimulee(Sport.SKI, 500).bilan, false), {}, {}, { t, m -> FausseCarte(t, m) }) }
         regle.onNodeWithText("GPS actif").assertIsDisplayed()
         capturer("ski_direct")
     }
 
     @Test
+    fun `la carte en direct suit la trace et rend les chiffres`() {
+        val sortie = sortieSimulee(Sport.SKI, 500)
+        var trace = sortie.trace.take(10)
+        afficher { EcranEnregistrement(EnCours("1", sortie.bilan, false) { trace }, {}, {}, { t, m -> FausseCarte(t, m) }) }
+        regle.onNodeWithText("Carte").performClick()
+        regle.waitUntil(5_000) { regle.onAllNodes(hasText("Carte de 10 points")).fetchSemanticsNodes().isNotEmpty() }
+        trace = sortie.trace
+        regle.mainClock.advanceTimeBy(5_100)
+        regle.waitUntil(5_000) { regle.onAllNodes(hasText("Carte de ${sortie.trace.size} points")).fetchSemanticsNodes().isNotEmpty() }
+        regle.onNodeWithText("Terminer").assertIsDisplayed()
+        capturer("ski_carte")
+        regle.onNodeWithText("Chiffres").performClick()
+        regle.onNodeWithText("Vitesse").assertIsDisplayed()
+    }
+
+    @Test
     fun `gps perdu en ski`() {
         val sortie = sortieSimulee(Sport.SKI, 1_000)
-        afficher { EcranEnregistrement(EnCours("1", sortie.bilan, false), {}, {}) }
+        afficher { EcranEnregistrement(EnCours("1", sortie.bilan, false), {}, {}, { t, m -> FausseCarte(t, m) }) }
         regle.onNodeWithText("GPS perdu", substring = true).assertIsDisplayed()
         regle.onNodeWithText("–").assertIsDisplayed()
         capturer("ski_gps_perdu")
@@ -126,7 +153,7 @@ class EcransTest {
     @Test
     @Config(qualifiers = "fr-w411dp-h891dp-night-xxhdpi")
     fun `rando de nuit et memoire pleine`() {
-        afficher { EcranEnregistrement(EnCours("1", sortieSimulee(Sport.RANDO, 3_000).bilan, true), {}, {}) }
+        afficher { EcranEnregistrement(EnCours("1", sortieSimulee(Sport.RANDO, 3_000).bilan, true), {}, {}, { t, m -> FausseCarte(t, m) }) }
         regle.onNodeWithText("Le téléphone est plein", substring = true).assertIsDisplayed()
         capturer("rando_nuit")
     }
@@ -134,7 +161,7 @@ class EcransTest {
     @Test
     @Config(qualifiers = "fr-w320dp-h568dp-xhdpi", fontScale = 1.5f)
     fun `petit ecran et grande police`() {
-        afficher { EcranEnregistrement(EnCours("1", sortieSimulee(Sport.VELO, 3_000).bilan, false), {}, {}) }
+        afficher { EcranEnregistrement(EnCours("1", sortieSimulee(Sport.VELO, 3_000).bilan, false), {}, {}, { t, m -> FausseCarte(t, m) }) }
         regle.onNodeWithText("Terminer").assertIsDisplayed()
         regle.onNodeWithText("Altitude").performScrollTo().assertIsDisplayed()
         capturer("petit_ecran")
@@ -143,7 +170,7 @@ class EcransTest {
     @Test
     @Config(qualifiers = "fr-w411dp-h2600dp-xhdpi")
     fun `detail d'une journee de ski`() {
-        afficher { EcranSortie(sortieSimulee(Sport.SKI), {}, {}) }
+        afficher { EcranSortie(sortieSimulee(Sport.SKI), {}, {}, {}, {}, { t, m -> FausseCarte(t, m) }) }
         regle.onNodeWithText("Une coupure GPS", substring = true).assertIsDisplayed()
         capturer("detail_ski")
     }
@@ -152,9 +179,14 @@ class EcransTest {
     @Config(qualifiers = "fr-w411dp-h2600dp-xhdpi")
     fun `detail d'une rando et suppression confirmee`() {
         var supprimee = false
-        afficher { EcranSortie(sortieSimulee(Sport.RANDO), {}, { supprimee = true }) }
+        var partage = false
+        var enregistre = false
+        afficher { EcranSortie(sortieSimulee(Sport.RANDO), {}, { supprimee = true }, { partage = true }, { enregistre = true }, { t, m -> FausseCarte(t, m) }) }
         regle.onNodeWithText("Km 11").performScrollTo().assertIsDisplayed()
         capturer("detail_rando")
+        regle.onNodeWithText("Partager").performScrollTo().performClick()
+        regle.onNodeWithText("Enregistrer").performScrollTo().performClick()
+        assertTrue(partage && enregistre)
         regle.onNodeWithText("Supprimer").performScrollTo().performClick()
         assertFalse(supprimee)
         regle.onNodeWithText("Oui, supprimer").performClick()
@@ -164,7 +196,9 @@ class EcransTest {
     @Test
     fun `une sortie sans aucune position s'affiche`() {
         val vide = sortieSimulee(Sport.VELO, 3, Reglages(barometre = false))
-        afficher { EcranSortie(vide, {}, {}) }
+        afficher { EcranSortie(vide, {}, {}, {}, {}, { t, m -> FausseCarte(t, m) }) }
         regle.onNodeWithText("Vélo").assertIsDisplayed()
+        regle.onNodeWithText("Partager").assertDoesNotExist()
+        regle.onNodeWithText("Carte de", substring = true).assertDoesNotExist()
     }
 }

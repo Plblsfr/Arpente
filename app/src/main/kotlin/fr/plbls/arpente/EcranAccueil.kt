@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -76,16 +75,12 @@ fun EcranAccueil(
 
 @Composable
 private fun Depart(surDepart: (Sport) -> Unit, surDemo: ((Sport) -> Unit)?) {
-    Text("On part pour…", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+    TitreSurligne("On part pour…", "On part")
     Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Sport.entries.chunked(2).forEach { paire ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 paire.forEach { sport ->
-                    Button(
-                        onClick = { surDepart(sport) },
-                        modifier = Modifier.weight(1f).heightIn(min = 76.dp),
-                        shape = MaterialTheme.shapes.extraLarge,
-                    ) { Text(sport.nom, style = MaterialTheme.typography.labelLarge) }
+                    BoutonPlein(sport.nom, Modifier.weight(1f)) { surDepart(sport) }
                 }
             }
         }
@@ -107,27 +102,24 @@ private fun Depart(surDepart: (Sport) -> Unit, surDemo: ((Sport) -> Unit)?) {
 
 @Composable
 private fun Reprise(coupee: SortieInterrompue, surReprise: () -> Unit, surCloture: (SortieInterrompue) -> Unit) {
-    Text("Sortie interrompue", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+    TitreSurligne("Sortie interrompue", "interrompue")
     Text(
         "${coupee.sport.nom}, dernière mesure ${dateLongue(coupee.derniereMs).replaceFirstChar { it.lowercase() }}. Rien n'est perdu.",
         Modifier.padding(top = 8.dp, bottom = 20.dp),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Button(onClick = surReprise, Modifier.fillMaxWidth().heightIn(min = 64.dp), shape = MaterialTheme.shapes.extraLarge) {
-        Text("Reprendre la sortie", style = MaterialTheme.typography.labelLarge)
-    }
-    TextButton(onClick = { surCloture(coupee) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text("La terminer ici", style = MaterialTheme.typography.labelLarge)
-    }
+    BoutonPlein("Reprendre la sortie", Modifier.fillMaxWidth(), surReprise)
+    BoutonContour("La terminer ici", Modifier.fillMaxWidth().padding(top = 12.dp)) { surCloture(coupee) }
 }
 
 @Composable
 private fun Explication(refus: Refus, surReglages: () -> Unit) {
     Surface(
         Modifier.fillMaxWidth().padding(top = 20.dp),
-        color = MaterialTheme.colorScheme.errorContainer,
-        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = MaterialTheme.shapes.large,
+        border = contourAlerte(),
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
@@ -137,7 +129,7 @@ private fun Explication(refus: Refus, surReglages: () -> Unit) {
                 },
                 style = MaterialTheme.typography.bodyLarge,
             )
-            TextButton(onClick = surReglages) { Text("Ouvrir les réglages", style = MaterialTheme.typography.labelLarge) }
+            TextButton(onClick = surReglages, contentPadding = PaddingValues(end = 20.dp)) { Text("Ouvrir les réglages", style = MaterialTheme.typography.labelLarge) }
         }
     }
 }

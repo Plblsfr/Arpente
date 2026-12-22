@@ -1,18 +1,22 @@
 package fr.plbls.arpente
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.plbls.arpente.moteur.Bilan
 import fr.plbls.arpente.moteur.Sport
@@ -77,13 +81,20 @@ fun statistiquesCompletes(b: Bilan): List<Statistique> = listOfNotNull(
 fun GrilleStatistiques(
     statistiques: List<Statistique>,
     modifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.headlineSmall,
-) = Column(modifier) {
+    style: TextStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium),
+) = Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
     statistiques.chunked(2).forEach { paire ->
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             paire.forEach { s ->
-                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.shapes.large)
+                        .border(contour(), MaterialTheme.shapes.large)
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                        .semantics(mergeDescendants = true) {},
+                ) {
                     Text(s.nom, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(s.valeur, style = style)
                 }

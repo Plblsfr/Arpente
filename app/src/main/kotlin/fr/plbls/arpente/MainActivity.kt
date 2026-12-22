@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,6 +32,7 @@ import fr.plbls.arpente.moteur.PointTrace
 import fr.plbls.arpente.moteur.Resume
 import fr.plbls.arpente.moteur.SortieInterrompue
 import fr.plbls.arpente.moteur.Sport
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,6 +107,25 @@ private fun Application() {
         }
     }
 
+    fun exporter(travail: suspend () -> Unit) {
+        portee.launch {
+            try {
+                travail()
+            } catch (e: IOException) {
+                Log.w("Arpente", "Export GPX impossible", e)
+                Toast.makeText(contexte, "Le fichier GPX n'a pas pu être écrit.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val enregistrerGpx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(TYPE_GPX)) { cible ->
+        val sortie = ouverte
+        if (cible != null && sortie != null) exporter {
+            withContext(Dispatchers.IO) { ecrireGpx(contexte, sortie, cible) }
+            Toast.makeText(contexte, "Fichier GPX enregistré.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     val actif = enCours
     val id = ouverte
     when {
@@ -133,11 +155,18 @@ private fun Application() {
                     surRetour = { ouverte = null },
                     surSuppression = {
                         portee.launch {
-                            withContext(Dispatchers.IO) { depot(contexte).supprimer(id) }
+                            withContext(Dispatchers.IO) {
+                                depot(contexte).supprimer(id)
+                                effacerExports(contexte)
+                            }
                             ouverte = null
                             version++
                         }
                     },
+                    surPartage = {
+                        exporter { contexte.startActivity(withContext(Dispatchers.IO) { intentionPartage(contexte, id) }) }
+                    },
+                    surEnregistrement = { enregistrerGpx.launch(nomGpx(it.bilan.sport, it.debutMs)) },
                 )
             }
         }

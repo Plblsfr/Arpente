@@ -1,6 +1,6 @@
 # Arpente
 
-Application Android qui enregistre les sorties à pied, en randonnée, à vélo et à ski. Tout reste sur le téléphone.
+Application Android qui enregistre les sorties à pied, en randonnée, à vélo et à ski. Les sorties restent sur le téléphone.
 
 ## Modules
 
@@ -15,6 +15,18 @@ Application Android qui enregistre les sorties à pied, en randonnée, à vélo 
 - À pied, les pas estiment la distance. À ski, c'est le dénivelé et la pente habituelle de la sortie.
 - Toute distance estimée est comptée à part, dans `distanceEstimeeM`.
 - La vitesse maximale n'est jamais déduite d'une coupure.
+
+## Carte
+
+Le tracé s'affiche sur le Plan IGN, pendant et après la sortie. En pointillé : les passages sans GPS.
+
+- Les tuiles viennent de `data.geopf.fr` : l'IGN voit donc quelle zone est affichée. La trace, elle, n'est jamais envoyée.
+- Hors connexion, seules les zones déjà vues s'affichent. Le tracé reste visible.
+- Le Plan IGN couvre la France. Ailleurs, le fond reste vide.
+
+## Export GPX
+
+Depuis le détail d'une sortie, « Enregistrer » écrit un fichier GPX 1.1 à l'endroit choisi et « Partager » l'envoie à une autre application. Chaque coupure GPS ouvre un nouveau segment.
 
 ## Reprise après un arrêt brutal
 
@@ -33,10 +45,14 @@ La version de test affiche quatre boutons « Démo ». Ils rejouent une sortie s
 | Commande | Ce qui est vérifié |
 | --- | --- |
 | `./gradlew :moteur:test` | Bilan comparé à la vérité de parcours simulés, douze tirages de bruit par situation, et à de vraies traces publiques |
-| `./gradlew :app:testDebugUnitTest` | Écrans et service, captures dans `app/build/captures` |
-| `./gradlew :e2e:connectedDebugAndroidTest` | Sortie complète sur émulateur : écran éteint, GPS coupé, arrêt forcé |
+| `./gradlew :app:testDebugUnitTest` | Écrans, service et export, captures dans `app/build/captures` |
+| `./gradlew :e2e:connectedDebugAndroidTest` | Sortie complète sur émulateur : écran éteint, GPS coupé, arrêt forcé, carte, partage GPX |
 
 Aucune sortie réelle n'a encore été enregistrée avec l'application.
+
+## Licences
+
+Le code est sous licence MIT. Les polices Bricolage Grotesque et Instrument Sans sont sous licence OFL, voir `licences/`. Fond de carte : © IGN, Plan IGN.
 
 ## Limites connues
 

@@ -15,8 +15,8 @@ android {
         applicationId = "fr.plbls.arpente"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -37,7 +37,7 @@ android {
     lint {
         warningsAsErrors = true
         abortOnError = true
-        disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi", "UnnecessaryRequiredFeature")
+        disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi", "UnnecessaryRequiredFeature", "LogNotTimber")
     }
 
     testOptions {
@@ -55,6 +55,7 @@ dependencies {
     implementation(libs.lifecycle.compose)
     implementation(libs.core)
     implementation(libs.altitude)
+    implementation(libs.maplibre)
     debugImplementation(libs.compose.test.manifeste)
 
     testImplementation(platform(libs.compose.bom))

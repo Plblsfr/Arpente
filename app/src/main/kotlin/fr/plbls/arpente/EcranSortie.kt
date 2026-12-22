@@ -23,10 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -38,10 +35,16 @@ import fr.plbls.arpente.moteur.Segment
 import fr.plbls.arpente.moteur.Sport
 import fr.plbls.arpente.moteur.TypeSegment
 import kotlin.math.max
-import kotlin.math.min
 
 @Composable
-fun EcranSortie(sortie: Sortie, surRetour: () -> Unit, surSuppression: () -> Unit) {
+fun EcranSortie(
+    sortie: Sortie,
+    surRetour: () -> Unit,
+    surSuppression: () -> Unit,
+    surPartage: () -> Unit,
+    surEnregistrement: () -> Unit,
+    carte: @Composable (List<PointTrace>, Modifier) -> Unit = { trace, modifier -> Carte(trace, suivre = false, modifier) },
+) {
     val b = sortie.bilan
     var confirmation by rememberSaveable { mutableStateOf(false) }
 
@@ -52,11 +55,11 @@ fun EcranSortie(sortie: Sortie, surRetour: () -> Unit, surSuppression: () -> Uni
             TextButton(onClick = surRetour) { Text("Retour") }
             TextButton(onClick = { confirmation = true }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
         }
-        Text(b.sport.nom, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+        TitreSurligne(b.sport.nom, b.sport.nom, Modifier.padding(top = 8.dp, bottom = 4.dp))
         Text(dateLongue(sortie.debutMs), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         if (sortie.trace.size > 1) {
-            Trace(sortie.trace, Modifier.fillMaxWidth().height(260.dp).padding(vertical = 20.dp))
+            carte(sortie.trace, Modifier.fillMaxWidth().height(380.dp).padding(vertical = 16.dp))
         }
         if (b.pertesGps > 0) TexteCoupures(b.pertesGps, b.dureeSansGpsMs, b.distanceEstimeeM)
         GrilleStatistiques(statistiquesCompletes(b), Modifier.padding(top = 8.dp))
@@ -72,6 +75,18 @@ fun EcranSortie(sortie: Sortie, surRetour: () -> Unit, surSuppression: () -> Uni
         if (b.sport != Sport.SKI && b.kilometres.isNotEmpty()) {
             Titre("Kilomètre par kilomètre")
             b.kilometres.forEach { LigneSimple("Km ${it.numero}", duree(it.dureeMs)) }
+        }
+        if (sortie.trace.isNotEmpty()) {
+            Titre("Fichier GPX")
+            Text(
+                "Pour rouvrir la sortie dans une autre application.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BoutonContour("Enregistrer", Modifier.weight(1f), surEnregistrement)
+                BoutonPlein("Partager", Modifier.weight(1f), surPartage)
+            }
         }
         Column(Modifier.height(32.dp)) {}
     }
@@ -132,48 +147,9 @@ private fun LigneSimple(gauche: String, droite: String, detail: String? = null) 
 }
 
 @Composable
-private fun Trace(trace: List<PointTrace>, modifier: Modifier) {
-    val couleur = MaterialTheme.colorScheme.primary
-    val attenuee = MaterialTheme.colorScheme.onSurfaceVariant
-    val origine = trace.first().position
-    val points = remember(trace) {
-        trace.echantillon(2_000).map { Triple(origine.ecartEstM(it.position), -origine.ecartNordM(it.position), it.apresCoupure) }
-    }
-    Canvas(modifier.semantics { contentDescription = "Tracé de la sortie" }) {
-        val minX = points.minOf { it.first }
-        val minY = points.minOf { it.second }
-        val largeur = max(points.maxOf { it.first } - minX, 1.0)
-        val hauteur = max(points.maxOf { it.second } - minY, 1.0)
-        val marge = 8.dp.toPx()
-        val echelle = min((size.width - 2 * marge) / largeur, (size.height - 2 * marge) / hauteur)
-        val dx = (size.width - largeur * echelle) / 2
-        val dy = (size.height - hauteur * echelle) / 2
-        fun ecran(p: Triple<Double, Double, Boolean>) =
-            Offset((dx + (p.first - minX) * echelle).toFloat(), (dy + (p.second - minY) * echelle).toFloat())
-
-        val mesure = Path()
-        val suppose = Path()
-        points.forEachIndexed { i, p ->
-            val o = ecran(p)
-            if (i == 0) mesure.moveTo(o.x, o.y)
-            else if (p.third) {
-                val avant = ecran(points[i - 1])
-                suppose.moveTo(avant.x, avant.y)
-                suppose.lineTo(o.x, o.y)
-                mesure.moveTo(o.x, o.y)
-            } else mesure.lineTo(o.x, o.y)
-        }
-        val epaisseur = 3.dp.toPx()
-        drawPath(suppose, attenuee, style = Stroke(epaisseur / 2, pathEffect = PathEffect.dashPathEffect(floatArrayOf(epaisseur * 2, epaisseur * 2))))
-        drawPath(mesure, couleur, style = Stroke(epaisseur, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(attenuee, epaisseur * 1.6f, ecran(points.first()))
-        drawCircle(couleur, epaisseur * 1.6f, ecran(points.last()))
-    }
-}
-
-@Composable
 private fun Profil(trace: List<PointTrace>, modifier: Modifier) {
     val couleur = MaterialTheme.colorScheme.primary
+    val rose = MaterialTheme.colorScheme.tertiaryContainer
     val points = remember(trace) {
         trace.echantillon(600).mapNotNull { p -> p.altitudeM?.let { (p.tempsMs - trace.first().tempsMs) to it } }
     }
@@ -194,7 +170,7 @@ private fun Profil(trace: List<PointTrace>, modifier: Modifier) {
             lineTo(0f, size.height)
             close()
         }
-        drawPath(aire, couleur.copy(alpha = 0.14f))
+        drawPath(aire, rose)
         drawPath(ligne, couleur, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
     }
 }

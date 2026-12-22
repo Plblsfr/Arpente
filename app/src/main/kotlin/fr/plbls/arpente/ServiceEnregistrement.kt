@@ -22,6 +22,7 @@ import fr.plbls.arpente.moteur.Depot
 import fr.plbls.arpente.moteur.Enregistreur
 import fr.plbls.arpente.moteur.EtatGps
 import fr.plbls.arpente.moteur.Pause
+import fr.plbls.arpente.moteur.PointTrace
 import fr.plbls.arpente.moteur.Reprise
 import fr.plbls.arpente.moteur.Sport
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.io.IOException
 
-data class EnCours(val id: String, val bilan: Bilan, val ecritureEnEchec: Boolean)
+class EnCours(
+    val id: String,
+    val bilan: Bilan,
+    val ecritureEnEchec: Boolean,
+    val trace: () -> List<PointTrace> = { emptyList() },
+)
 
 class ServiceEnregistrement : Service() {
     private val minuteur = Handler(Looper.getMainLooper())
@@ -141,7 +147,7 @@ class ServiceEnregistrement : Service() {
     private fun publier() {
         val actif = enregistreur ?: return
         val bilan = actif.bilan(capteurs!!.maintenantMs())
-        _enCours.value = EnCours(actif.id, bilan, actif.ecritureEnEchec)
+        _enCours.value = EnCours(actif.id, bilan, actif.ecritureEnEchec, actif::trace)
         notifications.notify(NOTIFICATION_ID, notification(bilan))
     }
 

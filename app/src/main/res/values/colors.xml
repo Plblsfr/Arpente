@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="fond">#F3F5F2</color>
-    <color name="balise">#C8401A</color>
-    <color name="icone_fond">#16302B</color>
+    <color name="fond">#FAF6F3</color>
+    <color name="balise">#A83355</color>
+    <color name="icone_fond">#FAF6F3</color>
 </resources>
