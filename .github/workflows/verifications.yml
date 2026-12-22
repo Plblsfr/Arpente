@@ -64,7 +64,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: ./gradlew :e2e:connectedDebugAndroidTest; code=$?; adb pull /data/local/tmp/captures captures; adb logcat -d -b crash > plantage.txt; exit $code
+          script: ./gradlew :e2e:connectedDebugAndroidTest; code=$?; adb pull /data/local/tmp/captures captures; adb logcat -d -b crash > plantage.txt; adb logcat -d -s ActivityTaskManager ActivityManager AndroidRuntime TestRunner > journal.txt; exit $code
       - name: Montrer les captures
         if: always() && matrix.api == 34
         run: |
@@ -74,6 +74,7 @@ jobs:
         run: |
           grep -rhoE '<testsuite [^>]*|<testcase name="[^"]*|<failure>.{0,400}' e2e/build/outputs/androidTest-results --include='*.xml'
           tail -c 8000 plantage.txt
+          grep -E 'arpente|ANR' journal.txt | tail -80
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -82,3 +83,4 @@ jobs:
             e2e/build/reports
             captures
             plantage.txt
+            journal.txt

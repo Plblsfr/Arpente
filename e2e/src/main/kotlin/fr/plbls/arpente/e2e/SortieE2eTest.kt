@@ -195,9 +195,10 @@ class SortieE2eTest {
     private fun toucher(cible: BySelector) = voir(cible).click()
 
     private fun voir(cible: BySelector, delaiMs: Long = 10_000): UiObject2 =
-        appareil.wait(Until.findObject(cible), delaiMs) ?: throw AssertionError(
-            "Introuvable : $cible\n" + ByteArrayOutputStream().also(appareil::dumpWindowHierarchy),
-        )
+        appareil.wait(Until.findObject(cible), delaiMs) ?: run {
+            capturer("echec_${System.currentTimeMillis()}")
+            throw AssertionError("Introuvable : $cible\n" + ByteArrayOutputStream().also(appareil::dumpWindowHierarchy))
+        }
 
     private fun capturer(nom: String) {
         shell("mkdir -p $CAPTURES")
