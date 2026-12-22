@@ -3,6 +3,13 @@ name: Vérifications
 on:
   push:
   workflow_dispatch:
+    inputs:
+      test:
+        description: Nom d'un test de bout en bout à répéter
+        required: true
+      fois:
+        description: Nombre de répétitions
+        default: "5"
 
 permissions:
   contents: read
@@ -13,6 +20,7 @@ concurrency:
 
 jobs:
   jvm:
+    if: github.event_name == 'push'
     name: Moteur, écrans et lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -65,7 +73,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
-          script: ./gradlew :e2e:connectedDebugAndroidTest; code=$?; adb pull /data/local/tmp/captures captures; adb logcat -d -b crash > plantage.txt; adb logcat -d -s ActivityTaskManager ActivityManager AndroidRuntime TestRunner Arpente Mbgl Mbgl-HttpRequest OpenGLRenderer > journal.txt; exit $code
+          script: code=0; for i in $(seq ${{ inputs.fois || 1 }}); do ./gradlew :e2e:connectedDebugAndroidTest ${{ inputs.test && format('-Pandroid.testInstrumentationRunnerArguments.class=fr.plbls.arpente.e2e.SortieE2eTest#{0}', inputs.test) || '' }} || { code=1; break; }; done; adb pull /data/local/tmp/captures captures; adb logcat -d -b crash > plantage.txt; adb logcat -d -s ActivityTaskManager ActivityManager AndroidRuntime TestRunner Arpente Mbgl Mbgl-HttpRequest OpenGLRenderer > journal.txt; exit $code
       - name: Montrer les captures
         if: always() && contains(github.event.head_commit.message, '[captures]')
         run: for f in captures/*.png; do echo "DEBUT $f"; base64 -w 4000 "$f"; echo "FIN $f"; done
@@ -73,6 +81,8 @@ jobs:
         if: always()
         run: |
           grep -rhoE '<testsuite [^>]*|<testcase name="[^"]*|<failure>.{0,400}' e2e/build/outputs/androidTest-results --include='*.xml'
+          grep -rh -A 40 '<failure>' e2e/build/outputs/androidTest-results --include='*.xml' | cut -c1-300 || true
+          grep -E 'crash|estart|died|FGS|Premier plan|SecurityException|IllegalState' journal.txt | cut -c1-300 | tail -80 || true
           tail -c 8000 plantage.txt
           grep -E 'arpente|ANR' journal.txt | tail -80
           grep 'Arpente' journal.txt | sort -k6 | uniq -c -f5 | head -40
