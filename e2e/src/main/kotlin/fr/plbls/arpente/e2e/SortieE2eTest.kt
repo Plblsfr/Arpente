@@ -39,6 +39,7 @@ class SortieE2eTest {
 
     @Before
     fun preparer() {
+        shell("settings put global hide_error_dialogs 1")
         shell("pm clear $APP")
         buildList {
             add("ACCESS_FINE_LOCATION")

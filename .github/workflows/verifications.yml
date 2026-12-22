@@ -64,20 +64,15 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: ./gradlew :e2e:connectedDebugAndroidTest; code=$?; adb pull /data/local/tmp/captures captures; adb logcat -d -b crash > plantage.txt; adb logcat -d -s ActivityTaskManager ActivityManager AndroidRuntime TestRunner Mbgl Mbgl-HttpRequest OpenGLRenderer > journal.txt; exit $code
-      - name: Montrer les captures
-        if: always()
-        run: |
-          curl -sI "https://data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source%20Sans%20Pro%20Regular/0-255.pbf"
-          curl -sI "https://data.geopf.fr/annexes/ressources/vectorTiles/fonts/Source%20Sans%20Pro%20Italic/0-255.pbf"
-          grep Mbgl journal.txt | cut -c1-300 | sort -k6 | uniq -c -f5 | head -60
-          for f in captures/*.png; do echo "DEBUT $f"; base64 -w 4000 "$f"; echo "FIN $f"; done
       - name: Résumer les tests exécutés
         if: always()
         run: |
           grep -rhoE '<testsuite [^>]*|<testcase name="[^"]*|<failure>.{0,400}' e2e/build/outputs/androidTest-results --include='*.xml'
           tail -c 8000 plantage.txt
           grep -E 'arpente|ANR' journal.txt | tail -80
+          ! grep 'Render error' journal.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
