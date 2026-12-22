@@ -26,6 +26,9 @@ class Enregistreur internal constructor(
     fun bilan(tempsMs: Long) = moteur.bilan(tempsMs)
 
     @Synchronized
+    fun trace() = moteur.trace.toList()
+
+    @Synchronized
     fun terminer(tempsMs: Long) {
         ajouter(Pause(tempsMs))
         try {
