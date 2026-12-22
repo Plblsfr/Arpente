@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import fr.plbls.arpente.moteur.Coordonnees
 import fr.plbls.arpente.moteur.PointTrace
 import fr.plbls.arpente.moteur.enTroncons
+import org.maplibre.geojson.Point
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -125,7 +126,7 @@ fun Carte(trace: List<PointTrace>, suivre: Boolean, modifier: Modifier = Modifie
         val derniere = trace.lastOrNull()?.position ?: return@LaunchedEffect
         pret.getSourceAs<GeoJsonSource>(MESURE)?.setGeoJson(geoJson(lignesMesurees(trace)))
         pret.getSourceAs<GeoJsonSource>(SUPPOSE)?.setGeoJson(geoJson(lignesSupposees(trace)))
-        pret.getSourceAs<GeoJsonSource>(POSITION)?.setGeoJson(geoJson(listOf(listOf(derniere, derniere))))
+        pret.getSourceAs<GeoJsonSource>(POSITION)?.setGeoJson(Point.fromLngLat(derniere.longitude, derniere.latitude))
         if (suivre) {
             val cible = LatLng(derniere.latitude, derniere.longitude)
             if (cadree) c.animateCamera(CameraUpdateFactory.newLatLng(cible)) else c.moveCamera(CameraUpdateFactory.newLatLngZoom(cible, 15.0))
