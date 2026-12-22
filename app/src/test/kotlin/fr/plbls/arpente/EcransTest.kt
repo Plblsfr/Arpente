@@ -50,9 +50,10 @@ class EcransTest {
         interrompue: SortieInterrompue? = null,
         refus: Refus? = null,
         surDepart: (Sport) -> Unit = {},
+        surDemo: ((Sport) -> Unit)? = null,
         surReprise: () -> Unit = {},
         surCloture: (SortieInterrompue) -> Unit = {},
-    ) = EcranAccueil(liste, interrompue, refus, surDepart, null, {}, surReprise, surCloture, {})
+    ) = EcranAccueil(liste, interrompue, refus, surDepart, surDemo, {}, surReprise, surCloture, {})
 
     @Test
     fun `accueil propose les quatre sports et l'historique`() {
@@ -63,6 +64,15 @@ class EcransTest {
         regle.onNodeWithText("11 descentes").assertIsDisplayed()
         regle.onNodeWithText("11,38 km").assertIsDisplayed()
         capturer("accueil")
+    }
+
+    @Test
+    fun `la version de test propose une demo par sport`() {
+        var demo: Sport? = null
+        afficher { Accueil(surDemo = { demo = it }) }
+        regle.onNodeWithText("Démo randonnée").performClick()
+        assertEquals(Sport.RANDO, demo)
+        capturer("accueil_demo")
     }
 
     @Test

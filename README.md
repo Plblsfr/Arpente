@@ -40,6 +40,6 @@ Aucune sortie réelle n'a encore été enregistrée avec l'application.
 
 ## Limites connues
 
-- Sur une rando très lente enregistrée par une montre toutes les quatre secondes, la distance ressort 12 % sous celle de la montre.
+- Sur une rando très lente enregistrée par une montre toutes les quatre secondes, la distance ressort 15 % sous celle de la montre.
 - Sans baromètre, le dénivelé vient du GPS et les petites bosses sont ignorées.
 - Le baromètre suit aussi la météo : quelques dizaines de mètres de dénivelé en trop sur une longue journée.

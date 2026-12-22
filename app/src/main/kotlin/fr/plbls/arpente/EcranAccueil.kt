@@ -3,6 +3,8 @@ package fr.plbls.arpente
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -95,9 +97,9 @@ private fun Depart(surDepart: (Sport) -> Unit, surDemo: ((Sport) -> Unit)?) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        FlowRow {
             Sport.entries.forEach { sport ->
-                TextButton(onClick = { surDemo(sport) }) { Text("Démo ${sport.nom.lowercase().take(5)}", style = MaterialTheme.typography.bodyMedium) }
+                TextButton(onClick = { surDemo(sport) }, contentPadding = PaddingValues(end = 20.dp)) { Text("Démo ${sport.nom.lowercase()}", style = MaterialTheme.typography.bodyMedium) }
             }
         }
     }
