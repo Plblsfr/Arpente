@@ -146,6 +146,18 @@ class SortieE2eTest {
     }
 
     @Test
+    fun laCarteSOuvreEtSeFermeSansArreterLaSortie() {
+        toucher(By.textStartsWith("Démo ski"))
+        repeat(12) { tour ->
+            toucher(By.text("Carte"))
+            voir(By.desc("Carte de la sortie"))
+            Thread.sleep(tour * 250L)
+            toucher(By.text("Chiffres"))
+        }
+        terminer()
+    }
+
+    @Test
     fun laVerificationEssaieLesVraisCapteurs() {
         toucher(By.text("Vérifier le téléphone"))
         voir(By.text("GPS : en cours"))

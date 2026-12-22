@@ -119,10 +119,11 @@ fun Carte(
     }
 
     LaunchedEffect(carte, sombre) {
+        val c = carte ?: return@LaunchedEffect
         val json = withContext(Dispatchers.IO) {
             contexte.assets.open(if (sombre) "carte_sombre.json" else "carte_clair.json").bufferedReader().use { it.readText() }
         }
-        carte?.setStyle(Style.Builder().fromJson(json)) { charge ->
+        c.setStyle(Style.Builder().fromJson(json)) { charge ->
             charge.poserTrace(couleurTrace, couleurBord)
             style = charge
         }
@@ -136,6 +137,7 @@ fun Carte(
             val allegee = trace.echantillon(POINTS_MAX)
             geoJson(lignesMesurees(allegee)) to geoJson(lignesSupposees(allegee))
         }
+        if (!pret.isFullyLoaded) return@LaunchedEffect
         pret.getSourceAs<GeoJsonSource>(MESURE)?.setGeoJson(mesure)
         pret.getSourceAs<GeoJsonSource>(SUPPOSE)?.setGeoJson(suppose)
         pret.getSourceAs<GeoJsonSource>(POSITION)?.setGeoJson(Point.fromLngLat(derniere.longitude, derniere.latitude))
