@@ -59,6 +59,8 @@ class SortieE2eTest {
     fun fermer() {
         shell("am force-stop $APP")
         gps.removeTestProvider(LocationManager.GPS_PROVIDER)
+        shell("svc wifi enable")
+        shell("svc data enable")
     }
 
     @Test
@@ -140,6 +142,64 @@ class SortieE2eTest {
         capturer("partage")
         appareil.pressBack()
         voir(By.text("Partager"))
+    }
+
+    @Test
+    fun laVerificationEssaieLesVraisCapteurs() {
+        toucher(By.text("Vérifier le téléphone"))
+        voir(By.text("GPS : en cours"))
+        rouler(5)
+        voir(By.text("GPS : bon"))
+        voir(By.text("Prêt à partir"))
+        capturer("verification")
+        toucher(By.text("Retour"))
+        voir(By.text("Vos sorties"))
+    }
+
+    @Test
+    fun laCarteTelechargeeSertSansReseau() {
+        toucher(By.text("Vérifier le téléphone"))
+        rouler(5)
+        voir(By.text("GPS : bon"))
+        toucher(By.text("Retour"))
+        toucher(By.text("Télécharger une carte"))
+        voir(By.desc("Carte à télécharger"))
+        Thread.sleep(5_000)
+        toucher(By.text("Télécharger cette zone"))
+        voir(By.textStartsWith("Une zone prête"), 240_000)
+        capturer("carte_telechargee")
+        toucher(By.text("Retour"))
+        shell("svc wifi disable")
+        shell("svc data disable")
+        Thread.sleep(5_000)
+        toucher(By.text("Vélo"))
+        rouler(15)
+        toucher(By.text("Carte"))
+        voir(By.textStartsWith("Hors connexion"))
+        rouler(10)
+        capturer("carte_sans_reseau")
+        terminer()
+    }
+
+    @Test
+    fun unPlantageEnArrierePlanRepartOuPrevient() {
+        toucher(By.text("Vélo"))
+        rouler(10)
+        voir(By.text("GPS actif"))
+        appareil.pressHome()
+        shell("am crash $APP")
+        val fin = SystemClock.elapsedRealtime() + 90_000
+        var notifications = ""
+        while (SystemClock.elapsedRealtime() < fin && "s'est interrompue" !in notifications && "Pause" !in notifications) {
+            Thread.sleep(2_000)
+            notifications = shell("dumpsys notification --noredact").lines().filter { APP in it || "android.t" in it || "actions" in it || "] \"" in it }.joinToString("\n")
+        }
+        assertTrue(notifications, "s'est interrompue" in notifications || "Pause" in notifications)
+        ouvrir()
+        appareil.wait(Until.findObject(By.text("Reprendre la sortie")), 5_000)?.click()
+        rouler(10)
+        voir(By.text("GPS actif"))
+        terminer()
     }
 
     private fun simulerGps() {

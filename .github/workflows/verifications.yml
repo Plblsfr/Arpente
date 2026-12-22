@@ -65,13 +65,17 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
-          script: ./gradlew :e2e:connectedDebugAndroidTest; code=$?; adb pull /data/local/tmp/captures captures; adb logcat -d -b crash > plantage.txt; adb logcat -d -s ActivityTaskManager ActivityManager AndroidRuntime TestRunner Mbgl Mbgl-HttpRequest OpenGLRenderer > journal.txt; exit $code
+          script: ./gradlew :e2e:connectedDebugAndroidTest; code=$?; adb pull /data/local/tmp/captures captures; adb logcat -d -b crash > plantage.txt; adb logcat -d -s ActivityTaskManager ActivityManager AndroidRuntime TestRunner Arpente Mbgl Mbgl-HttpRequest OpenGLRenderer > journal.txt; exit $code
+      - name: Montrer les captures
+        if: always() && contains(github.event.head_commit.message, '[captures]')
+        run: for f in captures/*.png; do echo "DEBUT $f"; base64 -w 4000 "$f"; echo "FIN $f"; done
       - name: Résumer les tests exécutés
         if: always()
         run: |
           grep -rhoE '<testsuite [^>]*|<testcase name="[^"]*|<failure>.{0,400}' e2e/build/outputs/androidTest-results --include='*.xml'
           tail -c 8000 plantage.txt
           grep -E 'arpente|ANR' journal.txt | tail -80
+          grep 'Arpente' journal.txt | sort -k6 | uniq -c -f5 | head -40
           ! grep 'Render error' journal.txt
       - uses: actions/upload-artifact@v4
         if: always()
