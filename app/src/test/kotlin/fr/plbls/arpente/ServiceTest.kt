@@ -1,7 +1,9 @@
 package fr.plbls.arpente
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Application
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.hardware.Sensor
@@ -19,6 +21,7 @@ import fr.plbls.arpente.moteur.Sport
 import fr.plbls.arpente.simulateur.ParcoursTypes
 import fr.plbls.arpente.simulateur.Reglages
 import fr.plbls.arpente.simulateur.capter
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -33,7 +36,6 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.shadows.SensorEventBuilder
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowSensor
-import java.time.Duration
 
 @RunWith(AndroidJUnit4::class)
 class ServiceTest {
@@ -178,5 +180,44 @@ class ServiceTest {
         commander("demarrer", Sport.VELO)
         assertEquals(id, ServiceEnregistrement.enCours.value!!.id)
         assertEquals(Sport.SKI, ServiceEnregistrement.enCours.value!!.bilan.sport)
+    }
+
+    private val alerte get() = shadowOf(contexte.getSystemService(NotificationManager::class.java)).getNotification(ALERTE_ID)
+
+    @Test
+    fun `couper la localisation previent, la remettre efface l'alerte`() {
+        commander("demarrer", Sport.SKI)
+        assertNull(alerte)
+        shadowOf(gps).setProviderEnabled(LocationManager.GPS_PROVIDER, false)
+        avancer(1_500)
+        assertNotNull(alerte)
+        assertTrue(ServiceEnregistrement.enCours.value!!.avertissement!!.startsWith("La localisation"))
+        shadowOf(gps).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        avancer(1_500)
+        assertNull(alerte)
+        assertNull(ServiceEnregistrement.enCours.value!!.avertissement)
+    }
+
+    @Test
+    fun `la vigie previent si la sortie est morte, et se tait sinon`() {
+        val alarmes = shadowOf(contexte.getSystemService(AlarmManager::class.java))
+        commander("demarrer", Sport.SKI)
+        jouer(Sport.SKI, 0..20)
+        assertEquals(1, alarmes.scheduledAlarms.size)
+        Vigie().onReceive(contexte, Intent())
+        assertNull(alerte)
+
+        service.destroy()
+        assertEquals(1, alarmes.scheduledAlarms.size)
+        Vigie().onReceive(contexte, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertNotNull(alerte)
+
+        service = Robolectric.buildService(ServiceEnregistrement::class.java).create()
+        commander("reprendre")
+        assertNull(alerte)
+        commander("terminer")
+        assertEquals(0, alarmes.scheduledAlarms.size)
+        Vigie().onReceive(contexte, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertNull(alerte)
     }
 }

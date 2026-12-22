@@ -1,6 +1,8 @@
 package fr.plbls.arpente
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.location.LocationManager
 import android.net.Uri
@@ -36,6 +38,9 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,8 +117,8 @@ private fun Application() {
             try {
                 travail()
             } catch (e: IOException) {
-                Log.w("Arpente", "Export GPX impossible", e)
-                Toast.makeText(contexte, "Le fichier GPX n'a pas pu être écrit.", Toast.LENGTH_LONG).show()
+                Log.w("Arpente", "Export impossible", e)
+                Toast.makeText(contexte, "Le fichier n'a pas pu être écrit.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -123,6 +128,25 @@ private fun Application() {
         if (cible != null && sortie != null) exporter {
             withContext(Dispatchers.IO) { ecrireGpx(contexte, sortie, cible) }
             Toast.makeText(contexte, "Fichier GPX enregistré.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    var page by rememberSaveable { mutableStateOf<Page?>(null) }
+    val reglagesApplication = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexte.packageName, null))
+    val autorisations = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { reponses ->
+        if (reponses.values.any { !it }) contexte.startActivity(reglagesApplication)
+    }
+
+    fun remedier(remede: Remede) {
+        when (remede) {
+            Remede.PERMISSIONS -> {
+                val manquantes = permissionsManquantes(contexte, Sport.RANDO)
+                if (manquantes.isEmpty()) contexte.startActivity(reglagesApplication)
+                else autorisations.launch(manquantes.toTypedArray())
+            }
+            Remede.LOCALISATION -> contexte.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            Remede.ECONOMISEUR -> contexte.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
+            Remede.BATTERIE -> demanderBatterie(contexte)
         }
     }
 
@@ -164,11 +188,22 @@ private fun Application() {
                         }
                     },
                     surPartage = {
-                        exporter { contexte.startActivity(withContext(Dispatchers.IO) { intentionPartage(contexte, id) }) }
+                        exporter { contexte.startActivity(withContext(Dispatchers.IO) { partagerGpx(contexte, id) }) }
+                    },
+                    surEnvoiBrut = {
+                        exporter { contexte.startActivity(withContext(Dispatchers.IO) { partagerBrut(contexte, id) }) }
                     },
                     surEnregistrement = { enregistrerGpx.launch(nomGpx(it.bilan.sport, it.debutMs)) },
                 )
             }
+        }
+        page == Page.VERIFICATION -> {
+            BackHandler { page = null }
+            Verification(surRetour = { page = null }, surRemede = ::remedier)
+        }
+        page == Page.CARTES -> {
+            BackHandler { page = null }
+            Cartes(surRetour = { page = null })
         }
         else -> EcranAccueil(
             activites = activites,
@@ -191,17 +226,52 @@ private fun Application() {
             surReglages = {
                 contexte.startActivity(
                     if (refus == Refus.LOCALISATION_COUPEE) Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-                    else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexte.packageName, null)),
+                    else reglagesApplication,
                 )
                 refus = null
             },
+            surVerification = { page = Page.VERIFICATION },
+            surCartes = { page = Page.CARTES },
         )
+    }
+}
+
+private enum class Page { VERIFICATION, CARTES }
+
+@SuppressLint("BatteryLife")
+private fun demanderBatterie(contexte: Context) = contexte.startActivity(
+    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", contexte.packageName, null)),
+)
+
+@SuppressLint("MissingPermission")
+@Composable
+private fun Cartes(surRetour: () -> Unit) {
+    val contexte = LocalContext.current
+    val etat by CartesHorsLigne.etat.collectAsStateWithLifecycle()
+    var carte by remember { mutableStateOf<MapLibreMap?>(null) }
+    LaunchedEffect(Unit) { CartesHorsLigne.ouvrir(contexte) }
+    EcranCartes(
+        etat = etat,
+        surRetour = surRetour,
+        surTelechargement = { carte?.let { CartesHorsLigne.telecharger(contexte, it.projection.visibleRegion.latLngBounds) } },
+        surEffacement = { CartesHorsLigne.effacer(contexte) },
+    ) { modifier ->
+        Carte(emptyList(), suivre = false, modifier, description = "Carte à télécharger") {
+            carte = it
+            val ici = if (positionAutorisee(contexte)) {
+                contexte.getSystemService(LocationManager::class.java).getLastKnownLocation(LocationManager.GPS_PROVIDER)
+            } else null
+            it.moveCamera(
+                if (ici != null) CameraUpdateFactory.newLatLngZoom(LatLng(ici.latitude, ici.longitude), 11.5)
+                else CameraUpdateFactory.newLatLngZoom(LatLng(46.5, 2.5), 4.5),
+            )
+        }
     }
 }
 
 enum class Refus { PERMISSION, LOCALISATION_COUPEE }
 
-private fun permissionsManquantes(contexte: android.content.Context, sport: Sport) = buildList {
+private fun permissionsManquantes(contexte: Context, sport: Sport) = buildList {
     add(Manifest.permission.ACCESS_COARSE_LOCATION)
     add(Manifest.permission.ACCESS_FINE_LOCATION)
     if (sport.pedestre && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(Manifest.permission.ACTIVITY_RECOGNITION)

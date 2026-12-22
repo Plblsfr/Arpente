@@ -43,6 +43,7 @@ fun EcranSortie(
     surSuppression: () -> Unit,
     surPartage: () -> Unit,
     surEnregistrement: () -> Unit,
+    surEnvoiBrut: () -> Unit,
     carte: @Composable (List<PointTrace>, Modifier) -> Unit = { trace, modifier -> Carte(trace, suivre = false, modifier) },
 ) {
     val b = sortie.bilan
@@ -87,6 +88,13 @@ fun EcranSortie(
                 BoutonContour("Enregistrer", Modifier.weight(1f), surEnregistrement)
                 BoutonPlein("Partager", Modifier.weight(1f), surPartage)
             }
+            Titre("Une mesure semble fausse ?")
+            Text(
+                "L'enregistrement brut permet de rejouer la sortie et de corriger l'application. Il contient votre parcours exact.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            BoutonContour("Partager l'enregistrement brut", Modifier.fillMaxWidth().padding(top = 12.dp), surEnvoiBrut)
         }
         Column(Modifier.height(32.dp)) {}
     }
@@ -175,7 +183,7 @@ private fun Profil(trace: List<PointTrace>, modifier: Modifier) {
     }
 }
 
-private fun List<PointTrace>.echantillon(maximum: Int): List<PointTrace> {
+fun List<PointTrace>.echantillon(maximum: Int): List<PointTrace> {
     val pas = size / maximum + 1
     return filterIndexed { i, p -> i % pas == 0 || p.apresCoupure || i == lastIndex || getOrNull(i + 1)?.apresCoupure == true }
 }

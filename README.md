@@ -24,6 +24,18 @@ Le tracé s'affiche sur le Plan IGN, pendant et après la sortie. En pointillé 
 - Hors connexion, seules les zones déjà vues s'affichent. Le tracé reste visible.
 - Le Plan IGN couvre la France. Ailleurs, le fond reste vide.
 
+« Télécharger une carte » garde une zone de 25 km de côté environ sur le téléphone, jusqu'au zoom 15.
+
+## Avant de partir
+
+« Vérifier le téléphone » essaie le vrai GPS et le vrai baromètre, puis contrôle les autorisations, la batterie, l'économiseur d'énergie et l'espace libre.
+
+## Quand quelque chose lâche
+
+- GPS coupé, économiseur de batterie gênant ou téléphone plein : une alerte sonne pendant la sortie.
+- Application tuée ou téléphone redémarré : une alerte propose de reprendre, au plus tard une dizaine de minutes après.
+- Mesure douteuse : « Partager l'enregistrement brut » donne le journal complet. Il se rejoue avec `lireJournal`, ce qui en fait un test.
+
 ## Export GPX
 
 Depuis le détail d'une sortie, « Enregistrer » écrit un fichier GPX 1.1 à l'endroit choisi et « Partager » l'envoie à une autre application. Chaque coupure GPS ouvre un nouveau segment.
@@ -44,9 +56,9 @@ La version de test affiche quatre boutons « Démo ». Ils rejouent une sortie s
 
 | Commande | Ce qui est vérifié |
 | --- | --- |
-| `./gradlew :moteur:test` | Bilan comparé à la vérité de parcours simulés, douze tirages de bruit par situation, et à de vraies traces publiques |
+| `./gradlew :moteur:test` | Bilan comparé à la vérité de parcours simulés, douze tirages de bruit par situation, et à de vraies traces publiques, journées de 12 heures, mesures absurdes, journaux tronqués |
 | `./gradlew :app:testDebugUnitTest` | Écrans, service et export, captures dans `app/build/captures` |
-| `./gradlew :e2e:connectedDebugAndroidTest` | Sortie complète sur émulateur : écran éteint, GPS coupé, arrêt forcé, carte, partage GPX |
+| `./gradlew :e2e:connectedDebugAndroidTest` | Sortie complète sur émulateur : écran éteint, GPS coupé, arrêt forcé, plantage, carte avec et sans réseau, partage GPX |
 
 Aucune sortie réelle n'a encore été enregistrée avec l'application.
 
