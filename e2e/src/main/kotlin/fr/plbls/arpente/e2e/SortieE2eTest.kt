@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -209,7 +210,10 @@ class SortieE2eTest {
         }
         assertTrue(notifications, "s'est interrompue" in notifications || "Pause" in notifications)
         ouvrir()
-        appareil.wait(Until.findObject(By.text("Reprendre la sortie")), 5_000)?.click()
+        try {
+            appareil.wait(Until.findObject(By.text("Reprendre la sortie")), 5_000)?.click()
+        } catch (_: StaleObjectException) {
+        }
         rouler(10)
         voir(By.text("GPS actif"))
         terminer()
@@ -266,7 +270,16 @@ class SortieE2eTest {
         return nombre.replace(',', '.').toDouble() * if (unite == "km") 1_000 else 1
     }
 
-    private fun toucher(cible: BySelector) = voir(cible).click()
+    private fun toucher(cible: BySelector) {
+        repeat(5) {
+            try {
+                return voir(cible).click()
+            } catch (_: StaleObjectException) {
+                Thread.sleep(200)
+            }
+        }
+        throw AssertionError("Toujours redessiné : $cible")
+    }
 
     private fun voir(cible: BySelector, delaiMs: Long = 10_000): UiObject2 =
         appareil.wait(Until.findObject(cible), delaiMs) ?: run {
