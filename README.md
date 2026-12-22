@@ -21,7 +21,7 @@ Application Android qui enregistre les sorties à pied, en randonnée, à vélo 
 Le tracé s'affiche sur le Plan IGN, pendant et après la sortie. En pointillé : les passages sans GPS.
 
 - Les tuiles viennent de `data.geopf.fr` : l'IGN voit donc quelle zone est affichée. La trace, elle, n'est jamais envoyée.
-- Hors connexion, seules les zones déjà vues s'affichent. Le tracé reste visible.
+- Hors connexion, seules les zones vues ou téléchargées s'affichent. Le tracé reste visible.
 - Le Plan IGN couvre la France. Ailleurs, le fond reste vide.
 
 « Télécharger une carte » garde une zone de 25 km de côté environ sur le téléphone, jusqu'au zoom 15.

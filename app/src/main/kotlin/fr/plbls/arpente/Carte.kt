@@ -153,7 +153,7 @@ fun Carte(
             AndroidView({ vue })
         }
         Text(
-            if (enLigne(contexte)) "© IGN, Plan IGN" else "Hors connexion, seules les zones déjà vues s'affichent. © IGN, Plan IGN",
+            if (enLigne(contexte)) "© IGN, Plan IGN" else "Hors connexion, seules les zones vues ou téléchargées s'affichent. © IGN, Plan IGN",
             Modifier.padding(top = 6.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
