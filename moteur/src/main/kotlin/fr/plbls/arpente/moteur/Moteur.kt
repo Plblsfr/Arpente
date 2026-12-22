@@ -132,7 +132,13 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
 
     private fun dureeActiveMs(tempsMs: Long) = (pauseDepuisMs ?: tempsMs) - debutMs - dureePausesMs
 
-    private fun surPosition(p: PositionGps) {
+    private fun surPosition(recue: PositionGps) {
+        val p = recue.copy(
+            altitudeM = recue.altitudeM?.takeIf { it.isFinite() },
+            precisionAltitudeM = recue.precisionAltitudeM?.takeIf { it.isFinite() },
+            vitesseMs = recue.vitesseMs?.takeIf { it in 0.0..VITESSE_CREDIBLE_MS },
+            capDeg = recue.capDeg?.takeIf { it in 0.0..360.0 },
+        )
         if (p.tempsMs <= (brute?.tempsMs ?: Long.MIN_VALUE)) return
         if (p.latitude !in -90.0..90.0 || p.longitude !in -180.0..180.0) return
         if (!p.precisionM.isFinite() || p.precisionM <= 0) return
@@ -332,6 +338,7 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
     private companion object {
         const val SEUIL_PERTE_MS = 10_000L
         const val COUPURE_LONGUE_MS = 60_000L
+        const val VITESSE_CREDIBLE_MS = 150.0
         const val PRECISION_BONNE_M = 20.0
         const val PRECISION_MAX_M = 50.0
         const val ATTENTE_PRECISION_MS = 15_000L
