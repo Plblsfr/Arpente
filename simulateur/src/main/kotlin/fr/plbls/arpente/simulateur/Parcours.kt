@@ -24,7 +24,7 @@ class Parcours(val sport: Sport, val instants: List<Instant>, val nbDescentes: I
     val monteeM get() = instants.zipWithNext { a, b -> max(0.0, b.altitudeM - a.altitudeM) }.sum()
     val descenteM get() = instants.zipWithNext { a, b -> max(0.0, a.altitudeM - b.altitudeM) }.sum()
     val vitesseMaxMs get() = instants.maxOf { it.vitesseMs }
-    val dureeMouvementS get() = instants.count { it.vitesseMs >= sport.seuilMouvementMs }
+    val dureeMouvementS get() = instants.count { it.vitesseMs >= 0.2 }
     val pas get() = instants.last().pas.toLong()
 }
 

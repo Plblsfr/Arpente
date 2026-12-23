@@ -70,7 +70,7 @@ class SortieE2eTest {
         toucher(By.text("Vélo"))
         voir(By.textStartsWith("Recherche du GPS"))
         rouler(15)
-        voir(By.text("GPS actif"))
+        voir(By.textStartsWith("GPS actif"))
         toucher(By.text("Carte"))
         voir(By.desc("Carte de la sortie"))
         rouler(5)
@@ -83,13 +83,13 @@ class SortieE2eTest {
         shell("wm dismiss-keyguard")
         ouvrir()
         rouler(3)
-        voir(By.text("GPS actif"))
+        voir(By.textStartsWith("GPS actif"))
 
         Thread.sleep(12_000)
         voir(By.textStartsWith("GPS perdu"))
         positions.asSequence().take(12).forEach { _ -> }
         rouler(8)
-        voir(By.text("GPS actif"))
+        voir(By.textStartsWith("GPS actif"))
 
         toucher(By.text("Pause"))
         voir(By.text("En pause"))
@@ -107,13 +107,13 @@ class SortieE2eTest {
     fun uneSortieInterrompueParUnArretForceReprend() {
         toucher(By.text("Vélo"))
         rouler(20)
-        voir(By.text("GPS actif"))
+        voir(By.textStartsWith("GPS actif"))
         shell("am force-stop $APP")
         ouvrir()
         voir(By.text("Sortie interrompue"))
         toucher(By.text("Reprendre la sortie"))
         rouler(10)
-        voir(By.text("GPS actif"))
+        voir(By.textStartsWith("GPS actif"))
         terminer()
         val distance = metres("Distance")
         assertTrue("distance $distance", distance in 120.0..400.0)
@@ -123,7 +123,7 @@ class SortieE2eTest {
     fun uneJourneeDeSkiAccelereeVaJusquAuDetail() {
         toucher(By.textStartsWith("Démo ski"))
         voir(By.textStartsWith("GPS perdu. L'altitude"), 40_000)
-        voir(By.text("GPS actif"), 20_000)
+        voir(By.textStartsWith("GPS actif"), 20_000)
         toucher(By.text("Carte"))
         voir(By.desc("Carte de la sortie"))
         Thread.sleep(75_000)
@@ -199,7 +199,7 @@ class SortieE2eTest {
     fun unPlantageEnArrierePlanRepartOuPrevient() {
         toucher(By.text("Vélo"))
         rouler(10)
-        voir(By.text("GPS actif"))
+        voir(By.textStartsWith("GPS actif"))
         appareil.pressHome()
         shell("am crash $APP")
         val fin = SystemClock.elapsedRealtime() + 90_000
@@ -215,7 +215,7 @@ class SortieE2eTest {
         } catch (_: StaleObjectException) {
         }
         rouler(10)
-        voir(By.text("GPS actif"))
+        voir(By.textStartsWith("GPS actif"))
         terminer()
     }
 

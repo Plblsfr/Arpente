@@ -22,12 +22,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import fr.plbls.arpente.moteur.Interruption
 import fr.plbls.arpente.moteur.Moteur
 import fr.plbls.arpente.moteur.Pause
 import fr.plbls.arpente.moteur.PointTrace
 import fr.plbls.arpente.moteur.Resume
 import fr.plbls.arpente.moteur.SortieInterrompue
 import fr.plbls.arpente.moteur.Sport
+import fr.plbls.arpente.moteur.TypeSegment
 import fr.plbls.arpente.simulateur.Reglages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -215,6 +217,33 @@ class EcransTest {
         fini = true
         regle.onNodeWithText("Une coupure GPS, 10:00 au total.").assertIsDisplayed()
         regle.onNodeWithText("2:50:00").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w411dp-h2600dp-xhdpi")
+    fun `une demo interrompue avec un retour en telecabine dit tout au detail`() {
+        val sortie = sortieSimulee(Sport.SKI)
+        val b = sortie.bilan
+        val heureMs = 3_600_000L
+        val bilan = b.copy(
+            segments = b.segments.map { if (it == b.descentes.last()) it.copy(type = TypeSegment.DESCENTE_TRANSPORTEE) else it },
+            interruptions = listOf(Interruption(DEBUT_MS + heureMs, DEBUT_MS + 2 * heureMs)),
+        )
+        afficher { EcranSortie(sortie.copy(bilan = bilan, demo = true), {}, {}, {}, {}, {}, { t, m -> FausseCarte(t, m) }) }
+        regle.onNodeWithText("Ski, démo").assertIsDisplayed()
+        regle.onNodeWithText("Descente en télécabine ou en véhicule").performScrollTo().assertIsDisplayed()
+        regle.onNodeWithText("Sortie interrompue de ${heure(DEBUT_MS + heureMs)} à ${heure(DEBUT_MS + 2 * heureMs)} : rien n'a été mesuré.").assertExists()
+        regle.onNodeWithText(distance(bilan.distanceSansRemonteesM)).assertExists()
+        capturer("detail_demo")
+    }
+
+    @Test
+    fun `une vitesse jamais mesuree ne vaut pas zero`() {
+        val bilan = sortieSimulee(Sport.SKI, 500).bilan.copy(vitesseMaxMs = 0.0, enVehicule = true, distanceEstimeeM = 1_240.0)
+        assertEquals("–", statistiquesEnDirect(bilan).single { it.nom == "Maximum" }.valeur)
+        assertEquals("–", statistiquesCompletes(bilan).single { it.nom == "Maximum" }.valeur)
+        assertTrue(silence(bilan)!!.startsWith("Vous semblez être en véhicule"))
+        assertEquals("GPS actif. 1,24 km estimés pendant les coupures.", texteReception(null, bilan))
     }
 
     @Test

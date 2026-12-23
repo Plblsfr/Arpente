@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-data class Sortie(val id: String, val debutMs: Long, val bilan: Bilan, val trace: List<PointTrace>)
+data class Sortie(val id: String, val debutMs: Long, val bilan: Bilan, val trace: List<PointTrace>, val demo: Boolean = false)
 
 @Composable
 private fun Application() {
@@ -168,7 +168,7 @@ private fun Application() {
             var sortie by remember(id) { mutableStateOf<Sortie?>(null) }
             LaunchedEffect(id) {
                 sortie = withContext(Dispatchers.IO) {
-                    depot(contexte).ouvrir(id)?.let { Sortie(id, it.debutMs, it.moteur.bilan(), it.moteur.trace) }
+                    depot(contexte).ouvrir(id)?.let { Sortie(id, it.debutMs, it.moteur.bilan(), it.moteur.trace, it.demo) }
                 }
                 if (sortie == null) ouverte = null
             }

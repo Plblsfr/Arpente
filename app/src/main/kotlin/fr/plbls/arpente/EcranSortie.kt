@@ -56,13 +56,14 @@ fun EcranSortie(
             TextButton(onClick = surRetour) { Text("Retour") }
             TextButton(onClick = { confirmation = true }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
         }
-        TitreSurligne(b.sport.nom, b.sport.nom, Modifier.padding(top = 8.dp, bottom = 4.dp))
+        TitreSurligne(nomSortie(b.sport, sortie.demo), b.sport.nom, Modifier.padding(top = 8.dp, bottom = 4.dp))
         Text(dateLongue(sortie.debutMs), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         if (sortie.trace.size > 1) {
             carte(sortie.trace, Modifier.fillMaxWidth().height(380.dp).padding(vertical = 16.dp))
         }
         if (b.pertesGps > 0) TexteCoupures(b.pertesGps, b.dureeSansGpsMs, b.distanceEstimeeM)
+        b.interruptions.forEach { TexteDiscret("Sortie interrompue de ${heure(it.debutMs)} à ${heure(it.finMs)} : rien n'a été mesuré.") }
         GrilleStatistiques(statistiquesCompletes(b), Modifier.padding(top = 8.dp))
 
         if (sortie.trace.count { it.altitudeM != null } > 1) {
@@ -111,12 +112,17 @@ fun EcranSortie(
 }
 
 @Composable
-private fun TexteCoupures(pertes: Int, dureeMs: Long, estimeeM: Double) = Text(
+private fun TexteCoupures(pertes: Int, dureeMs: Long, estimeeM: Double) = TexteDiscret(
     buildString {
         append(if (pertes == 1) "Une coupure GPS" else "$pertes coupures GPS")
         append(", ${duree(dureeMs)} au total.")
         if (estimeeM >= 1) append(" Sur la distance affichée, ${distance(estimeeM)} sont estimés.")
     },
+)
+
+@Composable
+private fun TexteDiscret(texte: String) = Text(
+    texte,
     Modifier.padding(bottom = 12.dp),
     style = MaterialTheme.typography.bodyLarge,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -133,10 +139,11 @@ private fun Titre(texte: String) = Text(
 private fun LigneSegment(s: Segment) {
     val nom = when (s.type) {
         TypeSegment.DESCENTE -> "Descente"
+        TypeSegment.DESCENTE_TRANSPORTEE -> "Descente en télécabine ou en véhicule"
         TypeSegment.REMONTEE_MECANIQUE -> "Remontée mécanique"
         TypeSegment.MONTEE -> "Montée"
     }
-    val detail = if (s.type == TypeSegment.DESCENTE) "${duree(s.dureeMs)}, max ${vitesse(s.vitesseMaxMs)}" else duree(s.dureeMs)
+    val detail = if (s.type == TypeSegment.DESCENTE) "${duree(s.dureeMs)}, max ${vitesseMax(s.vitesseMaxMs)}" else duree(s.dureeMs)
     LigneSimple(nom, hauteur(s.deniveleM), detail)
 }
 
