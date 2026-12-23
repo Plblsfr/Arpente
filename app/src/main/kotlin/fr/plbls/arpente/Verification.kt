@@ -69,6 +69,8 @@ enum class Remede(val libelle: String) {
 
 data class Controle(val nom: String, val niveau: Niveau, val detail: String, val remede: Remede? = null)
 
+private const val PRECISION_MAX_M = 50
+
 fun controler(e: EtatTelephone): List<Controle> = listOf(
     when {
         !e.positionAutorisee ->
@@ -78,7 +80,9 @@ fun controler(e: EtatTelephone): List<Controle> = listOf(
         e.precisionM == null && e.essaiS < 60 ->
             Controle("GPS", Niveau.ATTENTE, "Recherche en cours. Placez-vous à ciel ouvert.")
         e.precisionM == null ->
-            Controle("GPS", Niveau.CONSEIL, "Rien reçu depuis ${duree(e.essaiS * 1000L)}. Réessayez dehors, loin des murs.")
+            Controle("GPS", Niveau.BLOQUANT, "Rien reçu depuis ${duree(e.essaiS * 1000L)}. Réessayez dehors, loin des murs.")
+        e.precisionM > PRECISION_MAX_M ->
+            Controle("GPS", if (e.essaiS < 60) Niveau.ATTENTE else Niveau.BLOQUANT, "Position reçue, mais à ${e.precisionM.roundToInt()} m près : trop vague pour mesurer. Allez dehors, loin des murs.")
         e.precisionM > 20 ->
             Controle("GPS", Niveau.CONSEIL, "Position reçue, à ${e.precisionM.roundToInt()} m près. Elle s'affine dehors.")
         else -> Controle("GPS", Niveau.BON, "Position reçue, à ${e.precisionM.roundToInt()} m près.")
@@ -98,6 +102,7 @@ fun controler(e: EtatTelephone): List<Controle> = listOf(
     if (e.batterieSansRestriction) Controle("Arrière-plan", Niveau.BON, "Android laissera Arpente tourner écran éteint.")
     else Controle("Arrière-plan", Niveau.CONSEIL, "Android peut fermer Arpente pour économiser la batterie.", Remede.BATTERIE),
     when {
+        e.batteriePourcent < 20 -> Controle("Batterie", Niveau.BLOQUANT, "${e.batteriePourcent} %. Rechargez avant de partir : une sortie la viderait.")
         e.economiseur ->
             Controle("Batterie", Niveau.CONSEIL, "L'économiseur est actif : il peut couper le GPS écran éteint.", Remede.ECONOMISEUR)
         e.batteriePourcent < 50 -> Controle("Batterie", Niveau.CONSEIL, "${e.batteriePourcent} %. Rechargez avant de partir, le froid la vide plus vite.")
@@ -164,7 +169,8 @@ fun EcranVerification(controles: List<Controle>, surRetour: () -> Unit, surRemed
     when (pire) {
         Niveau.BLOQUANT -> TitreSurligne("Pas encore prêt", "Pas encore")
         Niveau.ATTENTE -> TitreSurligne("On vérifie…", "vérifie")
-        Niveau.BON, Niveau.CONSEIL -> TitreSurligne("Prêt à partir", "Prêt")
+        Niveau.CONSEIL -> TitreSurligne("Prêt, avec des réserves", "réserves")
+        Niveau.BON -> TitreSurligne("Prêt à partir", "Prêt")
     }
     Text(
         "Ces essais utilisent les vrais capteurs du téléphone.",

@@ -14,21 +14,24 @@ class VerificationTest {
         assertTrue(controler(pret).all { it.niveau == Niveau.BON })
 
     @Test
-    fun `seuls la position et l'espace bloquent le depart`() {
+    fun `ce qui empeche d'enregistrer bloque, le reste se signale`() {
         assertEquals(Niveau.BLOQUANT, niveau("GPS", pret.copy(positionAutorisee = false)))
         assertEquals(Niveau.BLOQUANT, niveau("GPS", pret.copy(localisationActive = false)))
+        assertEquals(Niveau.BLOQUANT, niveau("GPS", pret.copy(precisionM = 80.0, essaiS = 60)))
+        assertEquals(Niveau.BLOQUANT, niveau("Batterie", pret.copy(batteriePourcent = 19, economiseur = true)))
         assertEquals(Niveau.BLOQUANT, niveau("Espace libre", pret.copy(espaceLibreMo = 99)))
         val gene = pret.copy(
-            notificationsAutorisees = false, batterieSansRestriction = false, economiseur = true, batteriePourcent = 10,
+            notificationsAutorisees = false, batterieSansRestriction = false, economiseur = true, batteriePourcent = 20,
             barometre = false, compteurPas = false, pasAutorises = false, precisionM = 45.0,
         )
         assertTrue(controler(gene).none { it.niveau == Niveau.BLOQUANT })
     }
 
     @Test
-    fun `l'essai du gps attend une minute avant de conseiller`() {
+    fun `l'essai du gps attend une minute avant de bloquer`() {
         assertEquals(Niveau.ATTENTE, niveau("GPS", pret.copy(precisionM = null, essaiS = 59)))
-        assertEquals(Niveau.CONSEIL, niveau("GPS", pret.copy(precisionM = null, essaiS = 60)))
+        assertEquals(Niveau.ATTENTE, niveau("GPS", pret.copy(precisionM = 80.0, essaiS = 59)))
+        assertEquals(Niveau.BLOQUANT, niveau("GPS", pret.copy(precisionM = null, essaiS = 60)))
         assertEquals(Niveau.CONSEIL, niveau("Baromètre", pret.copy(pressionHpa = null, essaiS = 10)))
     }
 }

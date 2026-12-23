@@ -164,7 +164,7 @@ class SortieE2eTest {
         voir(By.text("GPS : en cours"))
         rouler(5)
         voir(By.text("GPS : bon"))
-        voir(By.text("Prêt à partir"))
+        voir(By.textStartsWith("Prêt"))
         capturer("verification")
         toucher(By.text("Retour"))
         voir(By.text("Vos sorties"))
