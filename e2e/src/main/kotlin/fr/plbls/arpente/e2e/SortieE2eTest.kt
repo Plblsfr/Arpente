@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -40,6 +41,7 @@ class SortieE2eTest {
     @Before
     fun preparer() {
         shell("settings put global hide_error_dialogs 1")
+        appareil.findObject(By.res("android:id/aerr_close"))?.click()
         shell("pm clear $APP")
         buildList {
             add("ACCESS_FINE_LOCATION")
@@ -59,6 +61,8 @@ class SortieE2eTest {
     fun fermer() {
         shell("am force-stop $APP")
         gps.removeTestProvider(LocationManager.GPS_PROVIDER)
+        shell("svc wifi enable")
+        shell("svc data enable")
     }
 
     @Test
@@ -142,6 +146,79 @@ class SortieE2eTest {
         voir(By.text("Partager"))
     }
 
+    @Test
+    fun laCarteSOuvreEtSeFermeSansArreterLaSortie() {
+        toucher(By.textStartsWith("Démo ski"))
+        repeat(12) { tour ->
+            toucher(By.text("Carte"))
+            voir(By.desc("Carte de la sortie"))
+            Thread.sleep(tour * 250L)
+            toucher(By.text("Chiffres"))
+        }
+        terminer()
+    }
+
+    @Test
+    fun laVerificationEssaieLesVraisCapteurs() {
+        toucher(By.text("Vérifier le téléphone"))
+        voir(By.text("GPS : en cours"))
+        rouler(5)
+        voir(By.text("GPS : bon"))
+        voir(By.textStartsWith("Prêt"))
+        capturer("verification")
+        toucher(By.text("Retour"))
+        voir(By.text("Vos sorties"))
+    }
+
+    @Test
+    fun laCarteTelechargeeSertSansReseau() {
+        toucher(By.text("Vérifier le téléphone"))
+        rouler(5)
+        voir(By.text("GPS : bon"))
+        toucher(By.text("Retour"))
+        toucher(By.text("Télécharger une carte"))
+        voir(By.desc("Carte à télécharger"))
+        Thread.sleep(5_000)
+        toucher(By.text("Télécharger cette zone"))
+        voir(By.textStartsWith("Une zone prête"), 240_000)
+        capturer("carte_telechargee")
+        toucher(By.text("Retour"))
+        shell("svc wifi disable")
+        shell("svc data disable")
+        Thread.sleep(5_000)
+        toucher(By.text("Vélo"))
+        rouler(15)
+        toucher(By.text("Carte"))
+        voir(By.textStartsWith("Hors connexion"))
+        rouler(10)
+        capturer("carte_sans_reseau")
+        terminer()
+    }
+
+    @Test
+    fun unPlantageEnArrierePlanRepartOuPrevient() {
+        toucher(By.text("Vélo"))
+        rouler(10)
+        voir(By.text("GPS actif"))
+        appareil.pressHome()
+        shell("am crash $APP")
+        val fin = SystemClock.elapsedRealtime() + 90_000
+        var notifications = ""
+        while (SystemClock.elapsedRealtime() < fin && "s'est interrompue" !in notifications && "Pause" !in notifications) {
+            Thread.sleep(5_000)
+            notifications = shell("dumpsys notification --noredact").lines().filter { APP in it || "android.t" in it || "actions" in it || "] \"" in it }.joinToString("\n")
+        }
+        assertTrue(notifications, "s'est interrompue" in notifications || "Pause" in notifications)
+        ouvrir()
+        try {
+            appareil.wait(Until.findObject(By.text("Reprendre la sortie")), 5_000)?.click()
+        } catch (_: StaleObjectException) {
+        }
+        rouler(10)
+        voir(By.text("GPS actif"))
+        terminer()
+    }
+
     private fun simulerGps() {
         try {
             gps.removeTestProvider(LocationManager.GPS_PROVIDER)
@@ -193,7 +270,16 @@ class SortieE2eTest {
         return nombre.replace(',', '.').toDouble() * if (unite == "km") 1_000 else 1
     }
 
-    private fun toucher(cible: BySelector) = voir(cible).click()
+    private fun toucher(cible: BySelector) {
+        repeat(5) {
+            try {
+                return voir(cible).click()
+            } catch (_: StaleObjectException) {
+                Thread.sleep(200)
+            }
+        }
+        throw AssertionError("Toujours redessiné : $cible")
+    }
 
     private fun voir(cible: BySelector, delaiMs: Long = 10_000): UiObject2 =
         appareil.wait(Until.findObject(cible), delaiMs) ?: run {

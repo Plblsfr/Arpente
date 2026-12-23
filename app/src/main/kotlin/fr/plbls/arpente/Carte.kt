@@ -59,10 +59,17 @@ import org.maplibre.android.style.sources.GeoJsonSource
 private const val MESURE = "arpente-mesure"
 private const val SUPPOSE = "arpente-suppose"
 private const val POSITION = "arpente-position"
+private const val POINTS_MAX = 10_000
 
 @SuppressLint("ClickableViewAccessibility")
 @Composable
-fun Carte(trace: List<PointTrace>, suivre: Boolean, modifier: Modifier = Modifier) {
+fun Carte(
+    trace: List<PointTrace>,
+    suivre: Boolean,
+    modifier: Modifier = Modifier,
+    description: String = "Carte de la sortie",
+    surCarte: (MapLibreMap) -> Unit = {},
+) {
     val contexte = LocalContext.current
     val sombre = isSystemInDarkTheme()
     val couleurTrace = MaterialTheme.colorScheme.error.toArgb()
@@ -74,7 +81,7 @@ fun Carte(trace: List<PointTrace>, suivre: Boolean, modifier: Modifier = Modifie
     val vue = remember {
         MapLibre.getInstance(contexte)
         MapView(contexte, MapLibreMapOptions.createFromAttributes(contexte).textureMode(true)).apply {
-            contentDescription = "Carte de la sortie"
+            contentDescription = description
             onCreate(null)
             setOnTouchListener { v, e ->
                 if (e.actionMasked == MotionEvent.ACTION_DOWN) v.parent.requestDisallowInterceptTouchEvent(true)
@@ -85,6 +92,7 @@ fun Carte(trace: List<PointTrace>, suivre: Boolean, modifier: Modifier = Modifie
                 it.uiSettings.isTiltGesturesEnabled = false
                 it.uiSettings.isLogoEnabled = false
                 it.uiSettings.isAttributionEnabled = false
+                surCarte(it)
                 carte = it
             }
         }
@@ -111,10 +119,11 @@ fun Carte(trace: List<PointTrace>, suivre: Boolean, modifier: Modifier = Modifie
     }
 
     LaunchedEffect(carte, sombre) {
+        val c = carte ?: return@LaunchedEffect
         val json = withContext(Dispatchers.IO) {
             contexte.assets.open(if (sombre) "carte_sombre.json" else "carte_clair.json").bufferedReader().use { it.readText() }
         }
-        carte?.setStyle(Style.Builder().fromJson(json)) { charge ->
+        c.setStyle(Style.Builder().fromJson(json)) { charge ->
             charge.poserTrace(couleurTrace, couleurBord)
             style = charge
         }
@@ -124,8 +133,13 @@ fun Carte(trace: List<PointTrace>, suivre: Boolean, modifier: Modifier = Modifie
         val pret = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         val c = carte ?: return@LaunchedEffect
         val derniere = trace.lastOrNull()?.position ?: return@LaunchedEffect
-        pret.getSourceAs<GeoJsonSource>(MESURE)?.setGeoJson(geoJson(lignesMesurees(trace)))
-        pret.getSourceAs<GeoJsonSource>(SUPPOSE)?.setGeoJson(geoJson(lignesSupposees(trace)))
+        val (mesure, suppose) = withContext(Dispatchers.Default) {
+            val allegee = trace.echantillon(POINTS_MAX)
+            geoJson(lignesMesurees(allegee)) to geoJson(lignesSupposees(allegee))
+        }
+        if (!pret.isFullyLoaded) return@LaunchedEffect
+        pret.getSourceAs<GeoJsonSource>(MESURE)?.setGeoJson(mesure)
+        pret.getSourceAs<GeoJsonSource>(SUPPOSE)?.setGeoJson(suppose)
         pret.getSourceAs<GeoJsonSource>(POSITION)?.setGeoJson(Point.fromLngLat(derniere.longitude, derniere.latitude))
         if (suivre) {
             val cible = LatLng(derniere.latitude, derniere.longitude)
@@ -141,7 +155,7 @@ fun Carte(trace: List<PointTrace>, suivre: Boolean, modifier: Modifier = Modifie
             AndroidView({ vue })
         }
         Text(
-            if (enLigne(contexte)) "© IGN, Plan IGN" else "Hors connexion, seules les zones déjà vues s'affichent. © IGN, Plan IGN",
+            if (enLigne(contexte)) "© IGN, Plan IGN" else "Hors connexion, seules les zones vues ou téléchargées s'affichent. © IGN, Plan IGN",
             Modifier.padding(top = 6.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -175,7 +189,7 @@ private fun cadrer(carte: MapLibreMap, trace: List<PointTrace>, marge: Int) {
     else carte.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.from(nord, est, sud, ouest), marge))
 }
 
-private fun enLigne(contexte: Context) = contexte.getSystemService(ConnectivityManager::class.java).activeNetwork != null
+fun enLigne(contexte: Context) = contexte.getSystemService(ConnectivityManager::class.java).activeNetwork != null
 
 fun lignesMesurees(trace: List<PointTrace>) = trace.enTroncons().map { t -> t.map { it.position } }.filter { it.size > 1 }
 

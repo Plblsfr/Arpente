@@ -59,6 +59,10 @@ class Depot(private val dossier: File) {
 
     fun ouvrir(id: String): JournalLu? = termine(id).takeIf { it.exists() }?.let(::lireJournal)
 
+    fun copierBrut(id: String, cible: File) {
+        termine(id).copyTo(cible, overwrite = true)
+    }
+
     fun supprimer(id: String) {
         termine(id).delete()
         resume(id).delete()

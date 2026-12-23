@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationCompat
@@ -31,6 +32,7 @@ interface Capteurs {
     fun demarrer(recevoir: (Mesure) -> Unit)
     fun arreter()
     fun maintenantMs(): Long
+    fun avertissement(): String? = null
 }
 
 class Horloge(plancherMs: Long) {
@@ -65,6 +67,19 @@ class CapteursAndroid(private val contexte: Context, private val sport: Sport, p
             capteurs.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)?.let {
                 capteurs.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL, 0, handler)
             }
+        }
+    }
+
+    override fun avertissement(): String? {
+        val energie = contexte.getSystemService(PowerManager::class.java)
+        return when {
+            !gps.isProviderEnabled(LocationManager.GPS_PROVIDER) ->
+                "La localisation du téléphone est coupée. Réactivez-la pour continuer à mesurer."
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && energie.isPowerSaveMode &&
+                energie.locationPowerSaveMode != PowerManager.LOCATION_MODE_NO_CHANGE &&
+                energie.locationPowerSaveMode != PowerManager.LOCATION_MODE_FOREGROUND_ONLY ->
+                "L'économiseur de batterie peut couper le GPS écran éteint. Désactivez-le, ou gardez l'écran allumé."
+            else -> null
         }
     }
 

@@ -9,16 +9,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.plbls.arpente.moteur.Coordonnees
 import fr.plbls.arpente.moteur.PointTrace
 import fr.plbls.arpente.moteur.Sport
+import fr.plbls.arpente.moteur.lireJournal
 import fr.plbls.arpente.simulateur.ParcoursTypes
 import fr.plbls.arpente.simulateur.Reglages
 import fr.plbls.arpente.simulateur.capter
+import java.io.File
+import java.io.IOException
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.IOException
-import java.util.TimeZone
 
 @RunWith(AndroidJUnit4::class)
 class ExportTest {
@@ -33,7 +34,7 @@ class ExportTest {
         capter(ParcoursTypes.ski(), Reglages(coupures = listOf(300..400)), DEBUT_MS).take(3_000).forEach(enregistreur::ajouter)
         enregistreur.terminer(DEBUT_MS + 1_000_000)
 
-        val choix = intentionPartage(contexte, enregistreur.id)
+        val choix = partagerGpx(contexte, enregistreur.id)
         val envoi = IntentCompat.getParcelableExtra(choix, Intent.EXTRA_INTENT, Intent::class.java)!!
         assertEquals(TYPE_GPX, envoi.type)
         val adresse = IntentCompat.getParcelableExtra(envoi, Intent.EXTRA_STREAM, Uri::class.java)!!
@@ -44,11 +45,16 @@ class ExportTest {
         val cible = File(contexte.cacheDir, "copie.gpx")
         ecrireGpx(contexte, enregistreur.id, Uri.fromFile(cible))
         assertEquals(partage, cible.readText())
+
+        val brut = IntentCompat.getParcelableExtra(partagerBrut(contexte, enregistreur.id), Intent.EXTRA_INTENT, Intent::class.java)!!
+        val flux = contexte.contentResolver.openInputStream(IntentCompat.getParcelableExtra(brut, Intent.EXTRA_STREAM, Uri::class.java)!!)!!
+        val copie = File(contexte.cacheDir, "copie.csv").apply { writeBytes(flux.readBytes()) }
+        assertEquals(depot(contexte).ouvrir(enregistreur.id)!!.moteur.bilan(), lireJournal(copie)!!.moteur.bilan())
     }
 
     @Test(expected = IOException::class)
     fun `une sortie introuvable est signalee`() {
-        intentionPartage(contexte, "404")
+        partagerGpx(contexte, "404")
     }
 
     @Test
@@ -60,6 +66,12 @@ class ExportTest {
         } finally {
             TimeZone.setDefault(fuseau)
         }
+    }
+
+    @Test
+    fun `le nombre de tuiles d'une zone reste raisonnable`() {
+        assertTrue(nombreTuiles(45.35, 45.25, 6.65, 6.50) in 200..400)
+        assertTrue(nombreTuiles(51.0, 42.0, 8.0, -5.0) > 100_000)
     }
 
     @Test

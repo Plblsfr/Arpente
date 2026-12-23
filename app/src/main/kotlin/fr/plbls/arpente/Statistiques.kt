@@ -67,6 +67,7 @@ fun statistiquesCompletes(b: Bilan): List<Statistique> = listOfNotNull(
     Statistique("Distance", distance(b.distanceM)),
     Statistique("Durée", duree(b.dureeMs)),
     Statistique("En mouvement", duree(b.dureeMouvementMs)),
+    if (b.dureePausesMs >= 60_000) Statistique("En pause", duree(b.dureePausesMs)) else null,
     if (b.sport.pedestre) Statistique("Allure moyenne", allure(b.vitesseMoyenneMs)) else Statistique("Moyenne", vitesse(b.vitesseMoyenneMs)),
     Statistique("Maximum", vitesse(b.vitesseMaxMs)),
     Statistique("Montée", hauteur(b.deniveleMonteeM)),

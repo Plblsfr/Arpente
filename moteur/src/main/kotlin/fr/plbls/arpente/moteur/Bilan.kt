@@ -29,6 +29,9 @@ data class PointTrace(
 data class Bilan(
     val sport: Sport,
     val enPause: Boolean,
+    val bougeEnPause: Boolean,
+    val pauseEnCoursMs: Long,
+    val dureePausesMs: Long,
     val etatGps: EtatGps,
     val dureeMs: Long,
     val dureeMouvementMs: Long,
@@ -45,6 +48,7 @@ data class Bilan(
     val vitesseVerticaleMs: Double,
     val pas: Long?,
     val cadencePasMin: Double?,
+    val coupureEnCoursMs: Long,
     val pertesGps: Int,
     val dureeSansGpsMs: Long,
     val kilometres: List<Kilometre>,

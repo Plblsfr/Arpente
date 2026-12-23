@@ -139,7 +139,7 @@ private fun EnTete(enCours: EnCours, surCarte: Boolean, choisir: (Boolean) -> Un
 @Composable
 private fun EtatReception(enCours: EnCours) {
     val b = enCours.bilan
-    val alerte = enCours.ecritureEnEchec || (!b.enPause && b.etatGps == EtatGps.PERDU)
+    val alerte = enCours.avertissement != null || (!b.enPause && b.etatGps == EtatGps.PERDU)
     Surface(
         Modifier.fillMaxWidth().padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = if (alerte) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.secondaryContainer,
@@ -148,15 +148,15 @@ private fun EtatReception(enCours: EnCours) {
         shape = MaterialTheme.shapes.medium,
     ) {
         Text(
-            texteReception(enCours.ecritureEnEchec, b),
+            texteReception(enCours.avertissement, b),
             Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             style = MaterialTheme.typography.bodyLarge,
         )
     }
 }
 
-fun texteReception(ecritureEnEchec: Boolean, b: Bilan) = when {
-    ecritureEnEchec -> "Le téléphone est plein : la sortie n'est plus sauvegardée. Libérez de l'espace."
+fun texteReception(avertissement: String?, b: Bilan) = when {
+    avertissement != null -> avertissement
     b.enPause -> "En pause"
     b.etatGps == EtatGps.RECHERCHE -> "Recherche du GPS. Placez-vous à ciel ouvert."
     b.etatGps == EtatGps.FAIBLE -> "GPS imprécis"

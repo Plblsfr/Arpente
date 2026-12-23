@@ -30,14 +30,21 @@ fun ecrireGpx(contexte: Context, id: String, cible: Uri) {
     flux.use { it.write(contenu.toByteArray()) }
 }
 
-fun intentionPartage(contexte: Context, id: String): Intent {
+fun partagerGpx(contexte: Context, id: String): Intent {
     val (nom, contenu) = lireGpx(contexte, id)
+    return intentionPartage(contexte, nom, TYPE_GPX) { it.writeText(contenu) }
+}
+
+fun partagerBrut(contexte: Context, id: String): Intent =
+    intentionPartage(contexte, "arpente-brut-$id.csv", "text/csv") { depot(contexte).copierBrut(id, it) }
+
+private fun intentionPartage(contexte: Context, nom: String, type: String, remplir: (File) -> Unit): Intent {
     effacerExports(contexte)
     val fichier = File(exports(contexte).apply { mkdirs() }, nom)
-    fichier.writeText(contenu)
+    remplir(fichier)
     val adresse = FileProvider.getUriForFile(contexte, "${contexte.packageName}.partage", fichier)
     val envoi = Intent(Intent.ACTION_SEND)
-        .setType(TYPE_GPX)
+        .setType(type)
         .putExtra(Intent.EXTRA_STREAM, adresse)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     envoi.clipData = ClipData.newRawUri(nom, adresse)

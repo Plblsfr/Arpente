@@ -41,6 +41,8 @@ fun EcranAccueil(
     surReprise: () -> Unit,
     surCloture: (SortieInterrompue) -> Unit,
     surReglages: () -> Unit,
+    surVerification: () -> Unit,
+    surCartes: () -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.safeDrawing.asPaddingValues()) {
         item {
@@ -50,6 +52,13 @@ fun EcranAccueil(
                     else -> Depart(surDepart, surDemo)
                 }
                 if (refus != null) Explication(refus, surReglages)
+                Text(
+                    "Avant de partir",
+                    Modifier.padding(top = 28.dp, bottom = 12.dp).semantics { heading() },
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                BoutonContour("Vérifier le téléphone", Modifier.fillMaxWidth(), surVerification)
+                BoutonContour("Télécharger une carte", Modifier.fillMaxWidth().padding(top = 12.dp), surCartes)
             }
         }
         item {

@@ -34,7 +34,7 @@ import java.io.IOException
 class EnCours(
     val id: String,
     val bilan: Bilan,
-    val ecritureEnEchec: Boolean,
+    val avertissement: String? = null,
     val trace: () -> List<PointTrace> = { emptyList() },
 )
 
@@ -44,12 +44,18 @@ class ServiceEnregistrement : Service() {
     private var enregistreur: Enregistreur? = null
     private var capteurs: Capteurs? = null
     private var verrou: PowerManager.WakeLock? = null
+    private var avertissement: String? = null
+    private var tics = 0
+    private var ticAlerte = 0
     private val tic = object : Runnable {
         override fun run() {
             publier()
+            if (tics++ % 60 == 0) Vigie.armer(this@ServiceEnregistrement)
             minuteur.postDelayed(this, 1_000)
         }
     }
+
+    override fun onCreate() = Vigie.surveillerPlantages(applicationContext)
 
     override fun onBind(intent: Intent?) = null
 
@@ -74,7 +80,7 @@ class ServiceEnregistrement : Service() {
             lancer(depot(this).demarrer(sport, debutMs), source)
         } catch (e: IOException) {
             Log.e(TAG, "Création du journal impossible", e)
-            alerter("Impossible d'écrire sur le téléphone. Libérez de l'espace puis relancez la sortie.")
+            alerter(this, "Impossible d'écrire sur le téléphone. Libérez de l'espace puis relancez la sortie.")
         }
     }
 
@@ -85,7 +91,7 @@ class ServiceEnregistrement : Service() {
         }
         val interrompue = depot(this).interrompue() ?: return
         if (!passerAuPremierPlan()) {
-            alerter("Votre sortie s'est interrompue. Ouvrez Arpente pour la reprendre.")
+            alerter(this, SORTIE_INTERROMPUE)
             return
         }
         val horloge = Horloge(interrompue.derniereMs)
@@ -114,12 +120,16 @@ class ServiceEnregistrement : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "arpente:enregistrement")
             .apply { acquire() }
         source.demarrer(nouvel::ajouter)
+        notifications.cancel(ALERTE_ID)
+        tics = 0
         minuteur.post(tic)
     }
 
     private fun terminer() {
         val actif = enregistreur ?: return
         val finMs = capteurs!!.maintenantMs()
+        Vigie.desarmer(this)
+        notifications.cancel(ALERTE_ID)
         relacher()
         try {
             actif.terminer(finMs)
@@ -137,6 +147,7 @@ class ServiceEnregistrement : Service() {
         enregistreur = null
         capteurs = null
         verrou = null
+        avertissement = null
     }
 
     override fun onDestroy() {
@@ -147,16 +158,26 @@ class ServiceEnregistrement : Service() {
     private fun publier() {
         val actif = enregistreur ?: return
         val bilan = actif.bilan(capteurs!!.maintenantMs())
-        _enCours.value = EnCours(actif.id, bilan, actif.ecritureEnEchec, actif::trace)
+        val probleme = if (actif.ecritureEnEchec) TELEPHONE_PLEIN else capteurs!!.avertissement() ?: silence(bilan)
+        if (probleme == null) {
+            if (avertissement != null) notifications.cancel(ALERTE_ID)
+        } else if (probleme != avertissement || tics - ticAlerte >= RAPPEL_S) {
+            alerter(this, probleme)
+            ticAlerte = tics
+        }
+        avertissement = probleme
+        _enCours.value = EnCours(actif.id, bilan, probleme, actif::trace)
         notifications.notify(NOTIFICATION_ID, notification(bilan))
     }
 
     private fun notification(bilan: Bilan?): Notification {
-        creerCanaux()
+        notifications.createNotificationChannel(
+            NotificationChannel(CANAL, getString(R.string.canal_enregistrement), NotificationManager.IMPORTANCE_LOW),
+        )
         val constructeur = NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_trace)
             .setColor(getColor(R.color.balise))
-            .setContentIntent(ouvrirApp())
+            .setContentIntent(ouvrirApp(this))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -177,40 +198,13 @@ class ServiceEnregistrement : Service() {
             .build()
     }
 
-    private fun alerter(texte: String) {
-        creerCanaux()
-        notifications.notify(
-            ALERTE_ID,
-            NotificationCompat.Builder(this, CANAL_ALERTE)
-                .setSmallIcon(R.drawable.ic_trace)
-                .setContentTitle("Enregistrement interrompu")
-                .setContentText(texte)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(texte))
-                .setContentIntent(ouvrirApp())
-                .setAutoCancel(true)
-                .build(),
-        )
-    }
-
-    private fun creerCanaux() = notifications.createNotificationChannels(
-        listOf(
-            NotificationChannel(CANAL, getString(R.string.canal_enregistrement), NotificationManager.IMPORTANCE_LOW),
-            NotificationChannel(CANAL_ALERTE, getString(R.string.canal_alerte), NotificationManager.IMPORTANCE_HIGH),
-        ),
-    )
-
-    private fun ouvrirApp() =
-        PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-
     private fun commande(action: String) =
         PendingIntent.getService(this, action.hashCode(), intention(this, action), PendingIntent.FLAG_IMMUTABLE)
 
     companion object {
         private const val TAG = "Arpente"
         private const val CANAL = "enregistrement"
-        private const val CANAL_ALERTE = "alerte"
         private const val NOTIFICATION_ID = 1
-        private const val ALERTE_ID = 2
         private const val EXTRA_SPORT = "sport"
         private const val EXTRA_DEMO = "demo"
         private const val ACTION_DEMARRER = "demarrer"
@@ -238,5 +232,18 @@ class ServiceEnregistrement : Service() {
         fun terminer(contexte: Context) = contexte.startService(intention(contexte, ACTION_TERMINER))
     }
 }
+
+private const val RAPPEL_S = 30 * 60
+private const val SANS_POSITION_MS = 5 * 60_000L
+private const val PAUSE_LONGUE_MS = 30 * 60_000L
+
+fun silence(b: Bilan) = when {
+    b.bougeEnPause -> "Vous avancez, mais la sortie est en pause. Touchez « Reprendre » pour qu'elle compte."
+    b.pauseEnCoursMs >= PAUSE_LONGUE_MS -> "La sortie est en pause depuis plus de 30 minutes. Rien n'est mesuré."
+    b.coupureEnCoursMs >= SANS_POSITION_MS -> "Aucune position GPS depuis plus de 5 minutes. Vérifiez que le téléphone capte le ciel."
+    else -> null
+}
+
+const val TELEPHONE_PLEIN = "Le téléphone est plein : la sortie n'est plus sauvegardée. Libérez de l'espace."
 
 fun depot(contexte: Context) = Depot(File(contexte.filesDir, "activites"))
