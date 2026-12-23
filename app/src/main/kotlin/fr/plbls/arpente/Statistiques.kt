@@ -49,27 +49,28 @@ fun statistiquesEnDirect(b: Bilan): List<Statistique> = when (b.sport) {
         Statistique("Distance", distance(b.distanceM)),
         Statistique("Durée", duree(b.dureeMs)),
         Statistique("Moyenne", vitesse(b.vitesseMoyenneMs)),
-        Statistique("Maximum", vitesse(b.vitesseMaxMs)),
+        Statistique("Maximum", vitesseMax(b.vitesseMaxMs)),
         Statistique("Montée", hauteur(b.deniveleMonteeM)),
         Statistique("Altitude", hauteur(b.altitudeM)),
     )
     Sport.SKI -> listOf(
         Statistique("Descentes", b.descentes.size.toString()),
         Statistique("Dénivelé descendu", hauteur(b.deniveleDescenteM)),
-        Statistique("Maximum", vitesse(b.vitesseMaxMs)),
+        Statistique("Maximum", vitesseMax(b.vitesseMaxMs)),
         Statistique("Altitude", hauteur(b.altitudeM)),
-        Statistique("Distance", distance(b.distanceM)),
+        Statistique("Distance à ski", distance(b.distanceSansRemonteesM)),
         Statistique("Durée", duree(b.dureeMs)),
     )
 }
 
 fun statistiquesCompletes(b: Bilan): List<Statistique> = listOfNotNull(
     Statistique("Distance", distance(b.distanceM)),
+    if (b.sport == Sport.SKI) Statistique("Distance à ski", distance(b.distanceSansRemonteesM)) else null,
     Statistique("Durée", duree(b.dureeMs)),
     Statistique("En mouvement", duree(b.dureeMouvementMs)),
     if (b.dureePausesMs >= 60_000) Statistique("En pause", duree(b.dureePausesMs)) else null,
     if (b.sport.pedestre) Statistique("Allure moyenne", allure(b.vitesseMoyenneMs)) else Statistique("Moyenne", vitesse(b.vitesseMoyenneMs)),
-    Statistique("Maximum", vitesse(b.vitesseMaxMs)),
+    Statistique("Maximum", vitesseMax(b.vitesseMaxMs)),
     Statistique("Montée", hauteur(b.deniveleMonteeM)),
     if (b.sport == Sport.SKI) Statistique("Dont remontées", hauteur(b.deniveleRemonteesM)) else null,
     Statistique("Descente", hauteur(b.deniveleDescenteM)),

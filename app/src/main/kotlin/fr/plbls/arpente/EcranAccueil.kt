@@ -148,7 +148,7 @@ private fun LigneSortie(r: Resume, surOuverture: (String) -> Unit) {
     Column(Modifier.clickable { surOuverture(r.id) }.padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(r.sport.nom, style = MaterialTheme.typography.titleMedium)
+                Text(nomSortie(r.sport, r.demo), style = MaterialTheme.typography.titleMedium)
                 Text(
                     dateLongue(r.debutMs),
                     style = MaterialTheme.typography.bodyMedium,

@@ -30,9 +30,9 @@ class JournalEcriture private constructor(fichier: File) : Closeable {
     companion object {
         private const val SYNCHRO_MS = 5_000L
 
-        fun creer(fichier: File, sport: Sport, debutMs: Long): JournalEcriture {
+        fun creer(fichier: File, sport: Sport, debutMs: Long, demo: Boolean = false): JournalEcriture {
             check(fichier.createNewFile()) { "Le journal ${fichier.name} existe déjà" }
-            fichier.writeText("A;1;$sport;$debutMs\n")
+            fichier.writeText("A;1;$sport;$debutMs${if (demo) DEMO else ""}\n")
             return JournalEcriture(fichier)
         }
 
@@ -46,18 +46,21 @@ class JournalEcriture private constructor(fichier: File) : Closeable {
     }
 }
 
-class JournalLu(val sport: Sport, val debutMs: Long, val moteur: Moteur, val lignesIgnorees: Int, val derniereMs: Long)
+private const val DEMO = ";DEMO"
+
+class JournalLu(val sport: Sport, val debutMs: Long, val demo: Boolean, val moteur: Moteur, val lignesIgnorees: Int, val derniereMs: Long)
 
 fun lireJournal(fichier: File): JournalLu? = fichier.bufferedReader().use { lecteur ->
-    val entete = lecteur.readLine()?.split(';') ?: return null
+    val ligne = lecteur.readLine() ?: return null
+    val entete = ligne.removeSuffix(DEMO).split(';')
     if (entete.size != 4 || entete[0] != "A" || entete[1] != "1") return null
     val sport = Sport.entries.find { it.name == entete[2] } ?: return null
     val debutMs = entete[3].toLongOrNull() ?: return null
     val moteur = Moteur(sport, debutMs)
     var ignorees = 0
     var derniereMs = debutMs
-    lecteur.forEachLine { ligne ->
-        val mesure = decoder(ligne)
+    lecteur.forEachLine {
+        val mesure = decoder(it)
         if (mesure == null) {
             ignorees++
         } else {
@@ -65,7 +68,7 @@ fun lireJournal(fichier: File): JournalLu? = fichier.bufferedReader().use { lect
             derniereMs = maxOf(derniereMs, mesure.tempsMs)
         }
     }
-    JournalLu(sport, debutMs, moteur, ignorees, derniereMs)
+    JournalLu(sport, debutMs, ligne.endsWith(DEMO), moteur, ignorees, derniereMs)
 }
 
 internal fun encoder(m: Mesure): String = when (m) {
@@ -75,7 +78,7 @@ internal fun encoder(m: Mesure): String = when (m) {
     ).joinToString(";") { it?.toString().orEmpty() } + ";."
     is Pression -> "B;${m.tempsMs};${m.hPa};."
     is CompteurPas -> "S;${m.tempsMs};${m.cumul};."
-    is Pause -> "P;${m.tempsMs};."
+    is Pause -> if (m.interruption) "P;${m.tempsMs};I;." else "P;${m.tempsMs};."
     is Reprise -> "R;${m.tempsMs};."
 }
 
@@ -98,6 +101,7 @@ internal fun decoder(ligne: String): Mesure? {
         champs[0] == "B" && champs.size == 4 -> Pression(tempsMs, reel(2) ?: return null)
         champs[0] == "S" && champs.size == 4 -> CompteurPas(tempsMs, champs[2].toLongOrNull() ?: return null)
         champs[0] == "P" && champs.size == 3 -> Pause(tempsMs)
+        champs[0] == "P" && champs.size == 4 && champs[2] == "I" -> Pause(tempsMs, interruption = true)
         champs[0] == "R" && champs.size == 3 -> Reprise(tempsMs)
         else -> null
     }

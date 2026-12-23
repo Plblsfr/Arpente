@@ -31,6 +31,6 @@ data class Pression(override val tempsMs: Long, val hPa: Double) : Mesure
 
 data class CompteurPas(override val tempsMs: Long, val cumul: Long) : Mesure
 
-data class Pause(override val tempsMs: Long) : Mesure
+data class Pause(override val tempsMs: Long, val interruption: Boolean = false) : Mesure
 
 data class Reprise(override val tempsMs: Long) : Mesure

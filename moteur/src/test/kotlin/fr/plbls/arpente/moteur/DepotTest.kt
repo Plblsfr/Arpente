@@ -65,7 +65,34 @@ class DepotTest {
     }
 
     @Test
-    fun `une longue absence devient une pause`() {
+    fun `une sortie de demo reste reconnaissable, meme resume perdu`() {
+        depot.demarrer(Sport.SKI, debut, demo = true).also { e -> mesures.take(500).forEach(e::ajouter) }
+        depot.cloturer("$debut")
+        assertTrue(depot.activites().single().demo)
+        File(dossier, "$debut.resume").delete()
+        assertTrue(depot.activites().single().demo)
+        assertTrue(depot.ouvrir("$debut")!!.demo)
+    }
+
+    @Test
+    fun `jusqu'a trente minutes d'absence la sortie continue, au dela elle s'interrompt`() {
+        depot.demarrer(Sport.SKI, debut).also { e -> mesures.take(2_000).forEach(e::ajouter) }
+        val derniere = depot.interrompue()!!.derniereMs
+        val octets = File(dossier, "$debut.encours").readBytes()
+        val courte = depot.reprendre("$debut", derniere + 30 * 60_000)!!.bilan(derniere + 30 * 60_000)
+        assertEquals(1, courte.pertesGps)
+        assertEquals(emptyList<Interruption>(), courte.interruptions)
+        File(dossier, "$debut.encours").writeBytes(octets)
+        val reprise = derniere + 30 * 60_000 + 1
+        val e = depot.reprendre("$debut", reprise)!!
+        assertEquals(listOf(Interruption(derniere, reprise)), e.bilan(reprise).interruptions)
+        assertEquals(0, e.bilan(reprise).dureePausesMs)
+        e.terminer(reprise + 1_000)
+        assertEquals(listOf(Interruption(derniere, reprise)), depot.ouvrir("$debut")!!.moteur.bilan().interruptions)
+    }
+
+    @Test
+    fun `une longue absence ne compte pas dans la duree`() {
         depot.demarrer(Sport.SKI, debut).also { e -> mesures.take(2_000).forEach(e::ajouter) }
         val interrompue = depot.interrompue()!!
         val avant = interrompue.derniereMs - debut

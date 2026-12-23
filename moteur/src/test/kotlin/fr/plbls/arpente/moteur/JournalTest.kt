@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
 class JournalTest {
     @TempDir
@@ -27,8 +29,37 @@ class JournalTest {
             Pression(3, 756.123),
             CompteurPas(4, 123_456_789_012),
             Pause(5),
+            Pause(5, interruption = true),
             Reprise(6),
         ).forEach { assertEquals(it, decoder(encoder(it))) }
+    }
+
+    @Test
+    fun `les journaux des versions precedentes se relisent`() {
+        fichier.writeText("A;1;SKI;$debut\nB;${debut + 1_000};800.0;.\nP;${debut + 60_000};.\n")
+        val lu = lireJournal(fichier)!!
+        assertEquals(0, lu.lignesIgnorees)
+        assertEquals(false, lu.demo)
+        assertEquals(60_000, lu.moteur.bilan().dureeMs)
+        assertEquals(emptyList<Interruption>(), lu.moteur.bilan().interruptions)
+    }
+
+    @Test
+    fun `un disque plein garde les mesures et les ecrit des qu'il se libere`() {
+        val journal = JournalEcriture.creer(fichier, Sport.SKI, debut)
+        val flux = JournalEcriture::class.java.getDeclaredField("flux").apply { isAccessible = true }
+        val bon = flux.get(journal)
+        flux.set(journal, object : FileOutputStream(fichier, true) {
+            override fun write(octets: ByteArray) = throw IOException("Plus de place")
+        })
+        var refus = 0
+        mesures.take(500).forEach { try { journal.ajouter(it) } catch (_: IOException) { refus++ } }
+        assertTrue(refus >= 500)
+        flux.set(journal, bon)
+        mesures.drop(500).forEach(journal::ajouter)
+        journal.close()
+        val direct = Moteur(Sport.SKI, debut).apply { mesures.forEach(::ajouter) }
+        assertEquals(direct.bilan(), lireJournal(fichier)!!.moteur.bilan())
     }
 
     @Test
@@ -70,7 +101,7 @@ class JournalTest {
 
     @Test
     fun `un fichier etranger, vide ou d'une version future est refuse`() {
-        listOf("", "\n", "bonjour", "A;2;SKI;0\n", "A;1;CURLING;0\n", "A;1;SKI;hier\n").forEach {
+        listOf("", "\n", "bonjour", ";DEMO\n", "A;2;SKI;0\n", "A;1;CURLING;0\n", "A;1;SKI;hier\n").forEach {
             fichier.writeText(it)
             assertNull(lireJournal(fichier))
         }

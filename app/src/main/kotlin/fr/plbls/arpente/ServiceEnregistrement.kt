@@ -35,6 +35,7 @@ class EnCours(
     val id: String,
     val bilan: Bilan,
     val avertissement: String? = null,
+    val demo: Boolean = false,
     val trace: () -> List<PointTrace> = { emptyList() },
 )
 
@@ -75,9 +76,12 @@ class ServiceEnregistrement : Service() {
         if (!passerAuPremierPlan() || enregistreur != null) return
         val horloge = Horloge(0)
         val debutMs = horloge.maintenantMs()
-        val source = (if (demo) capteursDemo(sport, debutMs) else null) ?: CapteursAndroid(this, sport, horloge)
+        val simulateur = if (demo) capteursDemo(sport, debutMs) else null
         try {
-            lancer(depot(this).demarrer(sport, debutMs), source)
+            lancer(
+                depot(this).demarrer(sport, debutMs, demo = simulateur != null),
+                simulateur ?: CapteursAndroid(this, sport, horloge),
+            )
         } catch (e: IOException) {
             Log.e(TAG, "Création du journal impossible", e)
             alerter(this, "Impossible d'écrire sur le téléphone. Libérez de l'espace puis relancez la sortie.")
@@ -166,7 +170,7 @@ class ServiceEnregistrement : Service() {
             ticAlerte = tics
         }
         avertissement = probleme
-        _enCours.value = EnCours(actif.id, bilan, probleme, actif::trace)
+        _enCours.value = EnCours(actif.id, bilan, probleme, actif.demo, actif::trace)
         notifications.notify(NOTIFICATION_ID, notification(bilan))
     }
 
@@ -241,6 +245,7 @@ fun silence(b: Bilan) = when {
     b.bougeEnPause -> "Vous avancez, mais la sortie est en pause. Touchez « Reprendre » pour qu'elle compte."
     b.pauseEnCoursMs >= PAUSE_LONGUE_MS -> "La sortie est en pause depuis plus de 30 minutes. Rien n'est mesuré."
     b.coupureEnCoursMs >= SANS_POSITION_MS -> "Aucune position GPS depuis plus de 5 minutes. Vérifiez que le téléphone capte le ciel."
+    b.enVehicule -> "Vous semblez être en véhicule. Si la sortie est finie, touchez « Terminer »."
     else -> null
 }
 

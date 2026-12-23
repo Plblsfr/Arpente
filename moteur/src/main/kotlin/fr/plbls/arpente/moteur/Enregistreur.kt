@@ -7,6 +7,7 @@ class Enregistreur internal constructor(
     private val depot: Depot,
     private val moteur: Moteur,
     private val journal: JournalEcriture,
+    val demo: Boolean,
 ) {
     var ecritureEnEchec = false
         private set
@@ -36,6 +37,6 @@ class Enregistreur internal constructor(
         } catch (_: IOException) {
             ecritureEnEchec = true
         }
-        depot.cloturer(id, moteur.bilan())
+        depot.cloturer(id, moteur.bilan(), demo)
     }
 }

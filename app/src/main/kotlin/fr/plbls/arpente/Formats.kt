@@ -32,6 +32,8 @@ fun duree(ms: Long): String {
 
 fun vitesse(ms: Double?) = if (ms == null) ABSENT else String.format(Locale.FRANCE, "%.1f km/h", ms * 3.6)
 
+fun vitesseMax(ms: Double) = vitesse(ms.takeIf { it > 0 })
+
 fun allure(ms: Double): String {
     if (ms < 0.3) return ABSENT
     val s = (1_000 / ms).roundToInt()
@@ -43,6 +45,10 @@ fun entier(valeur: Long): String = String.format(Locale.FRANCE, "%,d", valeur)
 fun hauteur(metres: Double?) = if (metres == null) ABSENT else "${entier(metres.roundToLong())} m"
 
 fun ascension(ms: Double) = "${entier((ms * 3_600 / 10).roundToLong() * 10)} m/h"
+
+fun heure(ms: Long): String = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE).format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
+
+fun nomSortie(sport: Sport, demo: Boolean) = if (demo) "${sport.nom}, démo" else sport.nom
 
 fun dateLongue(ms: Long): String = DateTimeFormatter.ofPattern("EEEE d MMMM, HH:mm", Locale.FRANCE)
     .format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))

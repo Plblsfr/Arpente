@@ -106,7 +106,7 @@ fun EcranEnregistrement(
 @Composable
 private fun EnTete(enCours: EnCours, surCarte: Boolean, choisir: (Boolean) -> Unit) = Column {
     Text(
-        enCours.bilan.sport.nom,
+        nomSortie(enCours.bilan.sport, enCours.demo),
         Modifier.padding(top = 16.dp).semantics { heading() },
         style = MaterialTheme.typography.headlineSmall,
     )
@@ -160,6 +160,7 @@ fun texteReception(avertissement: String?, b: Bilan) = when {
     b.enPause -> "En pause"
     b.etatGps == EtatGps.RECHERCHE -> "Recherche du GPS. Placez-vous à ciel ouvert."
     b.etatGps == EtatGps.FAIBLE -> "GPS imprécis"
+    b.etatGps == EtatGps.BON && b.distanceEstimeeM >= 1 -> "GPS actif. ${distance(b.distanceEstimeeM)} estimés pendant les coupures."
     b.etatGps == EtatGps.BON -> "GPS actif"
     b.altitudeParBarometre -> "GPS perdu. L'altitude et le dénivelé restent mesurés au baromètre."
     else -> "GPS perdu. La mesure reprendra dès son retour."

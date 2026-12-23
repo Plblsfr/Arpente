@@ -12,6 +12,7 @@ data class Resume(
     val deniveleMonteeM: Double,
     val deniveleDescenteM: Double,
     val nbDescentes: Int,
+    val demo: Boolean = false,
 )
 
 data class SortieInterrompue(val id: String, val sport: Sport, val derniereMs: Long)
@@ -21,10 +22,10 @@ class Depot(private val dossier: File) {
         dossier.mkdirs()
     }
 
-    fun demarrer(sport: Sport, debutMs: Long): Enregistreur {
+    fun demarrer(sport: Sport, debutMs: Long, demo: Boolean = false): Enregistreur {
         val id = debutMs.toString()
-        val journal = JournalEcriture.creer(enCours(id), sport, debutMs)
-        return Enregistreur(id, this, Moteur(sport, debutMs), journal)
+        val journal = JournalEcriture.creer(enCours(id), sport, debutMs, demo)
+        return Enregistreur(id, this, Moteur(sport, debutMs), journal, demo)
     }
 
     fun interrompue(): SortieInterrompue? = fichiersEnCours().firstNotNullOfOrNull { fichier ->
@@ -34,9 +35,9 @@ class Depot(private val dossier: File) {
     fun reprendre(id: String, maintenantMs: Long): Enregistreur? {
         val fichier = enCours(id)
         val lu = lireJournal(fichier) ?: return null
-        val enregistreur = Enregistreur(id, this, lu.moteur, JournalEcriture.reprendre(fichier))
+        val enregistreur = Enregistreur(id, this, lu.moteur, JournalEcriture.reprendre(fichier), lu.demo)
         if (maintenantMs - lu.derniereMs > REPRISE_DIRECTE_MS && !lu.moteur.bilan().enPause) {
-            enregistreur.ajouter(Pause(lu.derniereMs))
+            enregistreur.ajouter(Pause(lu.derniereMs, interruption = true))
             enregistreur.ajouter(Reprise(maintenantMs))
         }
         return enregistreur
@@ -44,7 +45,7 @@ class Depot(private val dossier: File) {
 
     fun cloturer(id: String): Boolean {
         val lu = lireJournal(enCours(id)) ?: return false
-        enregistrerResume(resumer(id, lu.debutMs, lu.moteur.bilan()))
+        enregistrerResume(resumer(id, lu.debutMs, lu.moteur.bilan(), lu.demo))
         return enCours(id).renameTo(termine(id))
     }
 
@@ -53,7 +54,7 @@ class Depot(private val dossier: File) {
         .mapNotNull { fichier ->
             val id = fichier.nameWithoutExtension
             lireResume(id) ?: lireJournal(fichier)?.let { lu ->
-                resumer(id, lu.debutMs, lu.moteur.bilan()).also(::enregistrerResume)
+                resumer(id, lu.debutMs, lu.moteur.bilan(), lu.demo).also(::enregistrerResume)
             }
         }
 
@@ -68,20 +69,20 @@ class Depot(private val dossier: File) {
         resume(id).delete()
     }
 
-    internal fun cloturer(id: String, bilan: Bilan) {
-        enregistrerResume(resumer(id, id.toLong(), bilan))
+    internal fun cloturer(id: String, bilan: Bilan, demo: Boolean) {
+        enregistrerResume(resumer(id, id.toLong(), bilan, demo))
         if (!enCours(id).renameTo(termine(id))) throw IOException("Impossible de clôturer la sortie $id")
     }
 
     private fun fichiersEnCours() = dossier.listFiles { f -> f.extension == "encours" }.orEmpty().sortedDescending()
 
-    private fun resumer(id: String, debutMs: Long, b: Bilan) = Resume(
-        id, b.sport, debutMs, b.dureeMs, b.distanceM, b.deniveleMonteeM, b.deniveleDescenteM, b.descentes.size,
+    private fun resumer(id: String, debutMs: Long, b: Bilan, demo: Boolean) = Resume(
+        id, b.sport, debutMs, b.dureeMs, b.distanceM, b.deniveleMonteeM, b.deniveleDescenteM, b.descentes.size, demo,
     )
 
     private fun enregistrerResume(r: Resume) {
         val ligne = listOf(
-            r.sport, r.debutMs, r.dureeMs, r.distanceM, r.deniveleMonteeM, r.deniveleDescenteM, r.nbDescentes, ".",
+            r.sport, r.debutMs, r.dureeMs, r.distanceM, r.deniveleMonteeM, r.deniveleDescenteM, r.nbDescentes, r.demo, ".",
         ).joinToString(";")
         try {
             resume(r.id).writeText(ligne)
@@ -92,7 +93,7 @@ class Depot(private val dossier: File) {
 
     private fun lireResume(id: String): Resume? {
         val champs = resume(id).takeIf { it.exists() }?.readText()?.split(';') ?: return null
-        if (champs.size != 8 || champs[7] != ".") return null
+        if (champs.size != 9 || champs[8] != ".") return null
         return Resume(
             id,
             Sport.entries.find { it.name == champs[0] } ?: return null,
@@ -102,6 +103,7 @@ class Depot(private val dossier: File) {
             champs[4].toDoubleOrNull() ?: return null,
             champs[5].toDoubleOrNull() ?: return null,
             champs[6].toIntOrNull() ?: return null,
+            champs[7].toBoolean(),
         )
     }
 
