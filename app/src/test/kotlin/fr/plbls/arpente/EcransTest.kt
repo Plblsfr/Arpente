@@ -22,6 +22,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import fr.plbls.arpente.moteur.Moteur
+import fr.plbls.arpente.moteur.Pause
 import fr.plbls.arpente.moteur.PointTrace
 import fr.plbls.arpente.moteur.Resume
 import fr.plbls.arpente.moteur.SortieInterrompue
@@ -199,6 +201,23 @@ class EcransTest {
     }
 
     @Test
+    fun `une pause oubliee se voit pendant et apres la sortie`() {
+        val moteur = Moteur(Sport.SKI, 0)
+        moteur.ajouter(Pause(600_000))
+        val bilan = moteur.bilan(3 * 3_600_000)
+        var fini by mutableStateOf(false)
+        afficher {
+            if (fini) EcranSortie(Sortie("1", 0, bilan, emptyList()), {}, {}, {}, {}, {}, { t, m -> FausseCarte(t, m) })
+            else EcranEnregistrement(EnCours("1", bilan, silence(bilan)), {}, {}, { t, m -> FausseCarte(t, m) })
+        }
+        regle.onNodeWithText("en pause depuis plus de 30 minutes", substring = true).assertIsDisplayed()
+        capturer("pause_oubliee")
+        fini = true
+        regle.onNodeWithText("Une coupure GPS, 10:00 au total.").assertIsDisplayed()
+        regle.onNodeWithText("2:50:00").assertIsDisplayed()
+    }
+
+    @Test
     fun `une sortie sans aucune position s'affiche`() {
         val vide = sortieSimulee(Sport.VELO, 3, Reglages(barometre = false))
         afficher { EcranSortie(vide, {}, {}, {}, {}, {}, { t, m -> FausseCarte(t, m) }) }
@@ -218,6 +237,10 @@ class EcransTest {
         regle.onNodeWithText("Lever la restriction").performClick()
         assertEquals(listOf(Remede.LOCALISATION, Remede.BATTERIE), remedes)
         capturer("verification_bloque")
+        etat = EtatTelephone(precisionM = 4.2, notificationsAutorisees = false, essaiS = 10)
+        regle.onNodeWithText("Prêt, avec des réserves").assertIsDisplayed()
+        regle.onNodeWithText("Prêt à partir").assertDoesNotExist()
+        capturer("verification_reserves")
         etat = EtatTelephone(precisionM = 4.2, pressionHpa = 768.0)
         regle.onNodeWithText("Prêt à partir").assertIsDisplayed()
         regle.onNodeWithText("Position reçue, à 4 m près.").assertIsDisplayed()

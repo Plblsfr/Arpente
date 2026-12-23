@@ -11,6 +11,8 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
     private var horlogeMs = debutMs
     private var pauseDepuisMs: Long? = null
     private var dureePausesMs = 0L
+    private var suiviPause = SuiviPause()
+    private var rechercheDepuisMs = debutMs
 
     private var brute: PositionGps? = null
     private var attenteDepuisMs: Long? = null
@@ -42,10 +44,11 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
 
     fun ajouter(mesure: Mesure) {
         when (mesure) {
-            is Pause -> if (pauseDepuisMs == null) mettreEnPause(mesure.tempsMs)
+            is Pause -> if (pauseDepuisMs == null) mettreEnPause(mesure.tempsMs) else horlogeMs = max(horlogeMs, mesure.tempsMs)
             is Reprise -> pauseDepuisMs?.let { reprendre(it, mesure.tempsMs) }
             else -> {
-                if (pauseDepuisMs != null || mesure.tempsMs < debutMs) return
+                if (mesure.tempsMs < debutMs) return
+                if (pauseDepuisMs != null) return suiviPause.surMesure(mesure)
                 horlogeMs = max(horlogeMs, mesure.tempsMs)
                 when (mesure) {
                     is PositionGps -> surPosition(mesure)
@@ -60,13 +63,14 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
     fun bilan(tempsMs: Long = horlogeMs): Bilan {
         val maintenant = max(tempsMs, horlogeMs)
         val etat = etatGps(maintenant)
-        val coupureEnCoursMs = acceptee
-            ?.takeIf { pauseDepuisMs == null && !liaisonRompue }
-            ?.let { maintenant - it.tempsMs }
-            ?.takeIf { it > SEUIL_PERTE_MS } ?: 0
+        val coupureEnCoursMs = if (pauseDepuisMs == null) dureeCoupureMs(maintenant) else 0
+        val pauseEnCoursMs = pauseDepuisMs?.let { maintenant - it } ?: 0
         return Bilan(
             sport = sport,
             enPause = pauseDepuisMs != null,
+            bougeEnPause = pauseDepuisMs != null && suiviPause.bouge,
+            pauseEnCoursMs = pauseEnCoursMs,
+            dureePausesMs = dureePausesMs + pauseEnCoursMs,
             etatGps = etat,
             dureeMs = dureeActiveMs(maintenant),
             dureeMouvementMs = dureeMouvementMs,
@@ -87,6 +91,7 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
             vitesseVerticaleMs = if (pauseDepuisMs == null) altitude.vitesseVerticaleMs else 0.0,
             pas = pas.total.takeIf { sport.pedestre },
             cadencePasMin = if (sport.pedestre) pas.cadencePasMin(maintenant) else null,
+            coupureEnCoursMs = coupureEnCoursMs,
             pertesGps = pertesGps + if (coupureEnCoursMs > 0) 1 else 0,
             dureeSansGpsMs = dureeSansGpsMs + coupureEnCoursMs,
             kilometres = _kilometres.toList(),
@@ -107,6 +112,7 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
         horlogeMs = max(horlogeMs, tempsMs)
         solderCoupure(horlogeMs)
         pauseDepuisMs = horlogeMs
+        suiviPause = SuiviPause()
     }
 
     private fun reprendre(depuisMs: Long, tempsMs: Long) {
@@ -114,17 +120,24 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
         dureePausesMs += horlogeMs - depuisMs
         pauseDepuisMs = null
         liaisonRompue = true
+        rechercheDepuisMs = horlogeMs
         attenteDepuisMs = null
         immobileDepuisMs = null
         dernieresVitesses.clear()
         altitude.surReprise()
         pas.surReprise()
+        memoriserRepere()
+    }
+
+    private fun dureeCoupureMs(tempsMs: Long): Long {
+        val derniere = acceptee?.takeIf { !liaisonRompue }
+        val duree = tempsMs - (derniere?.tempsMs ?: rechercheDepuisMs)
+        return if (duree > if (derniere == null) RECHERCHE_NORMALE_MS else SEUIL_PERTE_MS) duree else 0
     }
 
     private fun solderCoupure(tempsMs: Long) {
-        val derniere = acceptee ?: return
-        val duree = tempsMs - derniere.tempsMs
-        if (liaisonRompue || duree <= SEUIL_PERTE_MS) return
+        val duree = dureeCoupureMs(tempsMs)
+        if (duree == 0L) return
         pertesGps++
         dureeSansGpsMs += duree
         crediterDistanceEstimee(distanceSansPosition(duree / 1000.0), duree, tempsMs)
@@ -149,7 +162,7 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
         if (precedente == null || p.tempsMs - precedente.tempsMs > SEUIL_PERTE_MS) {
             if (!precisionSuffisante(p)) return
             altitude.surPosition(p, immobile = false)
-            if (precedente != null) franchirCoupure(precedente, p)
+            if (precedente != null) franchirCoupure(precedente, p) else solderCoupure(p.tempsMs)
             repartirDe(p, coupure = true)
             return
         }
@@ -161,7 +174,7 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
             val vitesse = vitesseMs
             if (vitesse >= sport.seuilMouvementMs) {
                 dureeMouvementMs += dt
-                avancer(vitesse * dt / 1000, p.tempsMs)
+                avancer(vitesse * dt / 1000, p.tempsMs, dt)
             }
             repartirDe(p, coupure = true)
             return
@@ -239,7 +252,7 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
     private fun crediterDistanceEstimee(estimee: Double, dureeMs: Long, tempsMs: Long) {
         if (estimee * 1000 / dureeMs >= sport.seuilMouvementMs) dureeMouvementMs += dureeMs
         distanceEstimeeM += estimee
-        avancer(estimee, tempsMs)
+        avancer(estimee, tempsMs, dureeMs)
     }
 
     private fun distanceSansPosition(dureeS: Double): Double {
@@ -279,12 +292,12 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
         _trace += PointTrace(tempsMs, position, altitude.altitudeM, vitesseMs, distanceM, coupure)
     }
 
-    private fun avancer(metres: Double, tempsMs: Long) {
+    private fun avancer(metres: Double, tempsMs: Long, dureeMs: Long = 0) {
         if (metres <= 0) return
         val avant = distanceM
         distanceM += metres
         val finMs = dureeActiveMs(tempsMs)
-        val debutPasMs = acceptee?.let { max(finDernierKmMs, finMs - (tempsMs - it.tempsMs)) } ?: finMs
+        val debutPasMs = max(finDernierKmMs, finMs - dureeMs)
         while (distanceM >= (_kilometres.size + 1) * 1000.0) {
             val borne = (_kilometres.size + 1) * 1000.0
             val passageMs = debutPasMs + ((finMs - debutPasMs) * (borne - avant) / metres).toLong()
@@ -337,6 +350,7 @@ class Moteur(private val sport: Sport, private val debutMs: Long) {
 
     private companion object {
         const val SEUIL_PERTE_MS = 10_000L
+        const val RECHERCHE_NORMALE_MS = 60_000L
         const val COUPURE_LONGUE_MS = 60_000L
         const val VITESSE_CREDIBLE_MS = 150.0
         const val PRECISION_BONNE_M = 20.0

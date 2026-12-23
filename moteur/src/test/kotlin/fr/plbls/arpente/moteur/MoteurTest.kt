@@ -92,6 +92,75 @@ class MoteurTest {
     }
 
     @Test
+    fun `une recherche du gps qui dure compte comme une coupure`() {
+        val m = Moteur(Sport.RANDO, 0)
+        for (s in 0..7_200) m.ajouter(CompteurPas(s * 1000L, s * 2L))
+        val direct = m.bilan()
+        assertEquals(EtatGps.RECHERCHE, direct.etatGps)
+        assertEquals(1, direct.pertesGps)
+        assertEquals(7_200_000, direct.coupureEnCoursMs)
+        m.ajouter(Pause(7_200_000))
+        val b = m.bilan()
+        assertEquals(1, b.pertesGps)
+        assertEquals(7_200_000, b.dureeSansGpsMs)
+        assertEquals(14_400 * 0.7, b.distanceEstimeeM, 1.0)
+        assertEquals(b.distanceEstimeeM, b.distanceM)
+        b.kilometres.forEach { assertEquals(720_000.0, it.dureeMs.toDouble(), 8_000.0) }
+    }
+
+    @Test
+    fun `le gps absent apres une pause est signale et estime`() {
+        fun jouer(pause: Boolean): Bilan {
+            val m = Moteur(Sport.SKI, 0)
+            var t = 0
+            fun tour(gps: Boolean) = repeat(600) {
+                t++
+                val i = it + 1
+                m.ajouter(Pression(t * 1000L, pressionHpa(if (i <= 300) 2_000.0 + i else 2_600.0 - i)))
+                if (gps) m.ajouter(fix(t, if (i <= 300) i * 4.0 else 2_400 - i * 4.0, 4.0))
+            }
+            tour(true)
+            if (pause) {
+                m.ajouter(Pause(t * 1000L))
+                t += 600
+                m.ajouter(Reprise(t * 1000L))
+            }
+            tour(false)
+            tour(true)
+            return m.bilan()
+        }
+        val sans = jouer(pause = false)
+        val avec = jouer(pause = true)
+        assertEquals(2_400.0, avec.distanceEstimeeM, 200.0)
+        assertEquals(sans.distanceEstimeeM, avec.distanceEstimeeM, 30.0)
+        assertEquals(1, avec.pertesGps)
+        assertEquals(600_000.0, avec.dureeSansGpsMs.toDouble(), 2_000.0)
+        assertEquals(600_000, avec.dureePausesMs)
+    }
+
+    @Test
+    fun `une pause remarque un vrai deplacement, pas une mesure isolee`() {
+        val m = Moteur(Sport.SKI, 0)
+        m.rouler(0..30, 5.0)
+        m.ajouter(Pause(31_000))
+        for (s in 32..300) {
+            m.ajouter(fix(s, if (s % 20 == 0) 5_000.0 else 150.0))
+            m.ajouter(Pression(s * 1000L, pressionHpa(if (s % 20 == 0) 2_300.0 else 2_000.0)))
+        }
+        assertEquals(false, m.bilan().bougeEnPause)
+        for (s in 301..320) m.ajouter(Pression(s * 1000L, pressionHpa(2_080.0)))
+        assertTrue(m.bilan().bougeEnPause)
+        m.ajouter(Reprise(400_000))
+        m.ajouter(Pause(401_000))
+        for (s in 402..420) m.ajouter(fix(s, 150.0))
+        assertEquals(false, m.bilan().bougeEnPause)
+        for (s in 421..440) m.ajouter(fix(s, 600.0))
+        assertTrue(m.bilan().bougeEnPause)
+        assertEquals(39_000, m.bilan(440_000).pauseEnCoursMs)
+        assertEquals(369_000 + 39_000, m.bilan(440_000).dureePausesMs)
+    }
+
+    @Test
     fun `une ligne droite reguliere est mesuree au metre pres`() {
         val m = Moteur(Sport.VELO, 0)
         m.rouler(0..600, 10.0)

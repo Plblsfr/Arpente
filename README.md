@@ -28,11 +28,12 @@ Le tracé s'affiche sur le Plan IGN, pendant et après la sortie. En pointillé 
 
 ## Avant de partir
 
-« Vérifier le téléphone » essaie le vrai GPS et le vrai baromètre, puis contrôle les autorisations, la batterie, l'économiseur d'énergie et l'espace libre.
+« Vérifier le téléphone » essaie le vrai GPS et le vrai baromètre, puis contrôle les autorisations, la batterie, l'économiseur d'énergie et l'espace libre. Elle ne dit « Prêt à partir » que si tout est bon.
 
 ## Quand quelque chose lâche
 
 - GPS coupé, économiseur de batterie gênant ou téléphone plein : une alerte sonne pendant la sortie.
+- Aucune position depuis 5 minutes, pause de plus de 30 minutes ou pause alors que vous avancez : une alerte sonne, puis se répète toutes les 30 minutes.
 - Application tuée ou téléphone redémarré : une alerte propose de reprendre, au plus tard une dizaine de minutes après.
 - Mesure douteuse : « Partager l'enregistrement brut » donne le journal complet. Il se rejoue avec `lireJournal`, ce qui en fait un test.
 

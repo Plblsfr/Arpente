@@ -46,6 +46,7 @@ class ServiceEnregistrement : Service() {
     private var verrou: PowerManager.WakeLock? = null
     private var avertissement: String? = null
     private var tics = 0
+    private var ticAlerte = 0
     private val tic = object : Runnable {
         override fun run() {
             publier()
@@ -157,11 +158,14 @@ class ServiceEnregistrement : Service() {
     private fun publier() {
         val actif = enregistreur ?: return
         val bilan = actif.bilan(capteurs!!.maintenantMs())
-        val probleme = if (actif.ecritureEnEchec) TELEPHONE_PLEIN else capteurs!!.avertissement()
-        if (probleme != avertissement) {
-            if (probleme != null) alerter(this, probleme) else notifications.cancel(ALERTE_ID)
-            avertissement = probleme
+        val probleme = if (actif.ecritureEnEchec) TELEPHONE_PLEIN else capteurs!!.avertissement() ?: silence(bilan)
+        if (probleme == null) {
+            if (avertissement != null) notifications.cancel(ALERTE_ID)
+        } else if (probleme != avertissement || tics - ticAlerte >= RAPPEL_S) {
+            alerter(this, probleme)
+            ticAlerte = tics
         }
+        avertissement = probleme
         _enCours.value = EnCours(actif.id, bilan, probleme, actif::trace)
         notifications.notify(NOTIFICATION_ID, notification(bilan))
     }
@@ -227,6 +231,17 @@ class ServiceEnregistrement : Service() {
         fun continuer(contexte: Context) = contexte.startService(intention(contexte, ACTION_CONTINUER))
         fun terminer(contexte: Context) = contexte.startService(intention(contexte, ACTION_TERMINER))
     }
+}
+
+private const val RAPPEL_S = 30 * 60
+private const val SANS_POSITION_MS = 5 * 60_000L
+private const val PAUSE_LONGUE_MS = 30 * 60_000L
+
+fun silence(b: Bilan) = when {
+    b.bougeEnPause -> "Vous avancez, mais la sortie est en pause. Touchez « Reprendre » pour qu'elle compte."
+    b.pauseEnCoursMs >= PAUSE_LONGUE_MS -> "La sortie est en pause depuis plus de 30 minutes. Rien n'est mesuré."
+    b.coupureEnCoursMs >= SANS_POSITION_MS -> "Aucune position GPS depuis plus de 5 minutes. Vérifiez que le téléphone capte le ciel."
+    else -> null
 }
 
 const val TELEPHONE_PLEIN = "Le téléphone est plein : la sortie n'est plus sauvegardée. Libérez de l'espace."

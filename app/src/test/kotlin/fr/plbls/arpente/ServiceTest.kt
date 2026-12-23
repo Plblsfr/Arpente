@@ -198,6 +198,49 @@ class ServiceTest {
         assertNull(ServiceEnregistrement.enCours.value!!.avertissement)
     }
 
+    private fun textes() = shadowOf(contexte.getSystemService(NotificationManager::class.java)).allNotifications
+        .filter { it.channelId == CANAL_ALERTE }.map { it.extras.getCharSequence("android.text").toString() }
+
+    @Test
+    fun `cinq minutes sans aucune position alertent, puis rappellent toutes les trente minutes`() {
+        commander("demarrer", Sport.SKI)
+        avancer(4 * 60_000)
+        assertNull(alerte)
+        avancer(61_000)
+        assertTrue(textes().single().startsWith("Aucune position GPS"))
+        contexte.getSystemService(NotificationManager::class.java).cancel(ALERTE_ID)
+        avancer(29 * 60_000)
+        assertNull(alerte)
+        avancer(61_000)
+        assertNotNull(alerte)
+        jouer(Sport.SKI, 0..5)
+        assertNull(alerte)
+    }
+
+    @Test
+    fun `une pause oubliee alerte des que le skieur repart`() {
+        commander("demarrer", Sport.SKI)
+        jouer(Sport.SKI, 0..100)
+        commander("pause")
+        jouer(Sport.SKI, 101..125)
+        assertNull(alerte)
+        jouer(Sport.SKI, 126..250)
+        assertTrue(textes().single().startsWith("Vous avancez"))
+        commander("continuer")
+        assertNull(alerte)
+    }
+
+    @Test
+    fun `une pause immobile alerte au bout de trente minutes`() {
+        commander("demarrer", Sport.SKI)
+        jouer(Sport.SKI, 0..30)
+        commander("pause")
+        avancer(29 * 60_000)
+        assertNull(alerte)
+        avancer(2 * 60_000)
+        assertTrue(textes().single().contains("en pause depuis plus de 30 minutes"))
+    }
+
     @Test
     fun `la vigie previent si la sortie est morte, et se tait sinon`() {
         val alarmes = shadowOf(contexte.getSystemService(AlarmManager::class.java))
