@@ -9,7 +9,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.os.UserManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
+import java.io.File
+import java.io.IOException
 
 private const val DELAI_MS = 5 * 60_000L
 const val CANAL_ALERTE = "alerte"
@@ -19,8 +23,10 @@ const val SORTIE_INTERROMPUE = "Votre sortie s'est interrompue. Ouvrez Arpente p
 class Vigie : BroadcastReceiver() {
     @SuppressLint("UnsafeProtectedBroadcastReceiver")
     override fun onReceive(contexte: Context, intent: Intent) {
-        if (ServiceEnregistrement.enCours.value != null || depot(contexte).interrompue() == null) return
-        alerter(contexte, SORTIE_INTERROMPUE)
+        if (ServiceEnregistrement.enCours.value != null) return
+        val deverrouille = contexte.getSystemService(UserManager::class.java).isUserUnlocked
+        val interrompue = if (deverrouille) depot(contexte).interrompue() != null else temoin(contexte).exists()
+        if (interrompue) alerter(contexte, SORTIE_INTERROMPUE)
     }
 
     companion object {
@@ -42,10 +48,23 @@ class Vigie : BroadcastReceiver() {
         private fun reveil(contexte: Context) =
             PendingIntent.getBroadcast(contexte, 0, Intent(contexte, Vigie::class.java), PendingIntent.FLAG_IMMUTABLE)
 
-        fun armer(contexte: Context) = contexte.getSystemService(AlarmManager::class.java)
-            .setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + DELAI_MS, reveil(contexte))
+        private fun temoin(contexte: Context) =
+            File(contexte.createDeviceProtectedStorageContext().filesDir, "sortie-en-cours")
 
-        fun desarmer(contexte: Context) = contexte.getSystemService(AlarmManager::class.java).cancel(reveil(contexte))
+        fun armer(contexte: Context) {
+            contexte.getSystemService(AlarmManager::class.java)
+                .setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + DELAI_MS, reveil(contexte))
+            try {
+                temoin(contexte).createNewFile()
+            } catch (e: IOException) {
+                Log.w("Arpente", "Témoin de redémarrage impossible", e)
+            }
+        }
+
+        fun desarmer(contexte: Context) {
+            contexte.getSystemService(AlarmManager::class.java).cancel(reveil(contexte))
+            temoin(contexte).delete()
+        }
     }
 }
 

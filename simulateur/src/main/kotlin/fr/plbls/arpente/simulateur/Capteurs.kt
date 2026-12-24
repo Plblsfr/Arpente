@@ -23,6 +23,8 @@ data class Reglages(
     val bruitAltitudeGpsM: Double = 8.0,
     val deriveMeteoHpaParHeure: Double = 0.4,
     val rafales: Boolean = true,
+    val ventHpa: Double = 0.0,
+    val temperatureMerC: Double = 15.0,
     val premierFixS: Int = 8,
 )
 
@@ -31,6 +33,7 @@ fun capter(parcours: Parcours, reglages: Reglages, debutMs: Long): List<Mesure> 
     val est = GaussMarkov(alea, reglages.bruitGpsM, 60.0)
     val nord = GaussMarkov(alea, reglages.bruitGpsM, 60.0)
     val vertical = GaussMarkov(alea, reglages.bruitAltitudeGpsM, 90.0)
+    val vent = GaussMarkov(Random(reglages.graine + 1_000), reglages.ventHpa, 10.0)
     val pasInitiaux = 41_250L
     val mesures = mutableListOf<Mesure>()
     var retourGps = reglages.premierFixS
@@ -41,13 +44,14 @@ fun capter(parcours: Parcours, reglages: Reglages, debutMs: Long): List<Mesure> 
         est.suivant()
         nord.suivant()
         vertical.suivant()
+        vent.suivant()
 
         if (reglages.barometre) {
             if (reglages.rafales && alea.nextDouble() < 0.002) pressionRafale = -0.6
             else if (alea.nextDouble() < 0.5) pressionRafale = 0.0
-            val hPa = pressionHpa(i.altitudeM) +
+            val hPa = pressionHpa(i.altitudeM, reglages.temperatureMerC) +
                 reglages.deriveMeteoHpaParHeure * i.seconde / 3600 +
-                alea.nextGaussian() * 0.03 + pressionRafale
+                alea.nextGaussian() * 0.03 + pressionRafale + vent.valeur
             mesures += Pression(tempsMs + 40, hPa)
         }
         if (reglages.compteurPas && parcours.sport.pedestre) {
@@ -82,7 +86,10 @@ fun capter(parcours: Parcours, reglages: Reglages, debutMs: Long): List<Mesure> 
     return mesures.sortedBy { it.tempsMs }
 }
 
-fun pressionHpa(altitudeM: Double) = 1013.25 * (1 - altitudeM / 44_330.77).pow(1 / 0.190263)
+fun pressionHpa(altitudeM: Double, temperatureMerC: Double = 15.0): Double {
+    val gradient = 0.0065
+    return 1013.25 * (1 - gradient * altitudeM / (temperatureMerC + 273.15)).pow(9.80665 / (287.05 * gradient))
+}
 
 private class GaussMarkov(private val alea: Random, private val ecartType: Double, constanteS: Double) {
     private val memoire = exp(-1 / constanteS)

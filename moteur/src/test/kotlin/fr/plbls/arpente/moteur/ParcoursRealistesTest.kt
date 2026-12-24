@@ -3,6 +3,7 @@ package fr.plbls.arpente.moteur
 import fr.plbls.arpente.simulateur.Parcours
 import fr.plbls.arpente.simulateur.ParcoursTypes
 import fr.plbls.arpente.simulateur.Reglages
+import fr.plbls.arpente.simulateur.Traceur
 import fr.plbls.arpente.simulateur.capter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -11,15 +12,18 @@ import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
 import kotlin.math.abs
+import kotlin.math.sin
 
 class ParcoursRealistesTest {
     private val debut = 1_766_400_000_000L
     private val graines = 1L..12L
     private val classiques = Sport.entries.associateWith(ParcoursTypes::type)
 
-    private fun jouer(parcours: Parcours, reglages: Reglages): Bilan {
+    private val station = Coordonnees(45.2980, 6.5800)
+
+    private fun jouer(parcours: Parcours, reglages: Reglages, deformer: (Mesure) -> Mesure = { it }): Bilan {
         val moteur = Moteur(parcours.sport, debut)
-        capter(parcours, reglages, debut).forEach(moteur::ajouter)
+        capter(parcours, reglages, debut).map(deformer).forEach(moteur::ajouter)
         return moteur.bilan()
     }
 
@@ -50,6 +54,117 @@ class ParcoursRealistesTest {
         assertEquals(0.0, b.distanceEstimeeM)
         assertEquals((b.distanceM / 1000).toInt(), b.kilometres.size)
         if (p.sport.pedestre) proche("pas", p.pas.toDouble(), b.pas!!.toDouble(), 0.001)
+    }
+
+    @TestFactory
+    fun `grand froid et forte chaleur ne changent ni l'altitude ni le denivele`() = listOf(-15.0, -5.0, 30.0).flatMap { t ->
+        pourChaque(Reglages(temperatureMerC = t)) { p, b ->
+            val hautM = p.instants.maxOf { it.altitudeM }
+            proche("montée à $t °C", p.monteeM, b.deniveleMonteeM, 0.04, 15.0)
+            proche("descente à $t °C", p.descenteM, b.deniveleDescenteM, 0.04, 15.0)
+            proche("point haut à $t °C", hautM, b.altitudeMaxM!!, 0.0, 25.0)
+            assertEquals(p.nbDescentes, b.descentes.size)
+        }
+    }
+
+    @Test
+    fun `un telepherique sans gps par grand froid donne la bonne altitude en haut`() {
+        val p = Traceur(Sport.SKI, station, 1_035.0).arret(900).remontee(2_742.0, 9.0, 0.4, 0.0).arret(3_600).terminer()
+        val b = jouer(p, Reglages(temperatureMerC = -10.0, coupures = listOf(900..1_700)))
+        proche("altitude", p.instants.last().altitudeM, b.altitudeM!!, 0.0, 15.0)
+        proche("montée", 2_742.0, b.deniveleMonteeM, 0.02)
+    }
+
+    @TestFactory
+    fun `le vent n'invente pas de denivele`() = listOf(0.2, 0.4).flatMap { vent ->
+        pourChaque(Reglages(ventHpa = vent), classiques.values) { p, b ->
+            proche("montée avec $vent hPa", p.monteeM, b.deniveleMonteeM, 0.07, 25.0)
+            proche("descente avec $vent hPa", p.descenteM, b.deniveleDescenteM, 0.07, 25.0)
+            assertEquals(p.nbDescentes, b.descentes.size)
+        }
+    }
+
+    @TestFactory
+    fun `une altitude gps qui derive lentement ne fausse pas le denivele`() = graines.map { g ->
+        dynamicTest("graine $g") {
+            val p = ParcoursTypes.rando()
+            val b = jouer(p, Reglages(graine = g)) {
+                if (it is PositionGps) it.copy(altitudeM = it.altitudeM!! + 20 * sin((it.tempsMs - debut) / 860_000.0 + g)) else it
+            }
+            proche("montée", p.monteeM, b.deniveleMonteeM, 0.05, 15.0)
+            proche("descente", p.descenteM, b.deniveleDescenteM, 0.05, 15.0)
+            proche("altitude", p.instants.last().altitudeM, b.altitudeM!!, 0.0, 30.0)
+        }
+    }
+
+    @TestFactory
+    fun `une montee a peau tres lente compte comme du mouvement`() = listOf(0.45, 0.38, 0.30).flatMap { vitesse ->
+        val p = Traceur(Sport.SKI, station, 1_800.0).arret(60)
+            .avancer(6_000, vitesse, 0.27, 150.0, lacetsDeg = 60.0, periodeS = 240).arret(600)
+            .descente(vitesse * 6_000 * 0.27, 8.0, 0.25, 330.0).arret(30).terminer()
+        pourChaque(Reglages(), listOf(p)) { _, b ->
+            proche("mouvement à $vitesse m/s", p.dureeMouvementS * 1000.0, b.dureeMouvementMs.toDouble(), 0.04)
+            assertEquals(listOf(TypeSegment.MONTEE, TypeSegment.DESCENTE), b.segments.map { it.type })
+        }
+    }
+
+    @TestFactory
+    fun `redescendre en telecabine n'est pas une descente a ski`() = pourChaque(
+        Reglages(),
+        listOf(
+            Traceur(Sport.SKI, station, 1_100.0).arret(60).remontee(900.0, 6.0, 0.35, 160.0).arret(60)
+                .descente(300.0, 11.0, 0.26, 340.0).arret(60).remontee(300.0, 5.0, 0.35, 160.0).arret(120)
+                .avancer(430, 6.0, -0.35, 340.0, variation = 0.0).arret(60).terminer(),
+        ),
+    ) { p, b ->
+        val attendus = listOf(TypeSegment.REMONTEE_MECANIQUE, TypeSegment.DESCENTE, TypeSegment.REMONTEE_MECANIQUE, TypeSegment.DESCENTE_TRANSPORTEE)
+        assertEquals(attendus, b.segments.map { it.type })
+        assertEquals(1, b.descentes.size)
+        proche("vitesse max", p.vitesseMaxMs, b.vitesseMaxMs, 0.05, 0.4)
+        proche("distance hors remontées", 300 / 0.26, b.distanceSansRemonteesM, 0.1, 60.0)
+    }
+
+    @TestFactory
+    fun `le retour en voiture ne compte ni descente ni vitesse, et se signale`() = graines.map { g ->
+        dynamicTest("graine $g") {
+            val ski = Traceur(Sport.SKI, station, 2_300.0).arret(60).remontee(500.0, 5.0, 0.35, 160.0).arret(60)
+                .descente(500.0, 11.0, 0.26, 340.0).arret(600)
+            val skiSeul = ski.terminer()
+            val p = ski.avancer(1_200, 16.0, -0.06, 10.0).avancer(300, 14.0, 0.04, 10.0).avancer(300, 14.0, -0.04, 10.0)
+                .avancer(900, 33.0, 0.0, 10.0).terminer()
+            assertEquals(false, jouer(skiSeul, Reglages(graine = g)).enVehicule)
+            val b = jouer(p, Reglages(graine = g))
+            assertEquals(1, b.descentes.size)
+            proche("vitesse max", skiSeul.vitesseMaxMs, b.vitesseMaxMs, 0.05, 0.4)
+            assertEquals(true, b.enVehicule)
+        }
+    }
+
+    @TestFactory
+    fun `une journee normale ne passe jamais pour un trajet en vehicule`() =
+        pourChaque(Reglages(), classiques.values + ParcoursTypes.skiDeRando()) { p, _ ->
+            val moteur = Moteur(p.sport, debut)
+            capter(p, Reglages(), debut).forEach {
+                moteur.ajouter(it)
+                if (it is PositionGps && (it.tempsMs / 1000) % 60 == 0L) assertEquals(false, moteur.bilan().enVehicule) { "${(it.tempsMs - debut) / 1000} s" }
+            }
+            assertTrue(moteur.bilan().segments.none { it.type == TypeSegment.DESCENTE_TRANSPORTEE })
+        }
+
+    @TestFactory
+    fun `une precision mediocre garde la distance, pas la vitesse maximale`() = graines.map { g ->
+        dynamicTest("graine $g") {
+            val p = classiques.getValue(Sport.SKI)
+            fun avec(precisionM: Double) = jouer(p, Reglages(graine = g)) { if (it is PositionGps) it.copy(precisionM = precisionM) else it }
+            val moyenne = avec(48.0)
+            proche("distance", p.distanceM, moyenne.distanceM, 0.05)
+            assertEquals(0.0, moyenne.vitesseMaxMs)
+            assertEquals(EtatGps.FAIBLE, moyenne.etatGps)
+            val inutilisable = avec(55.0)
+            assertEquals(0.0, inutilisable.distanceM)
+            assertEquals(1, inutilisable.pertesGps)
+            assertEquals(p.nbDescentes, inutilisable.descentes.size)
+        }
     }
 
     @TestFactory

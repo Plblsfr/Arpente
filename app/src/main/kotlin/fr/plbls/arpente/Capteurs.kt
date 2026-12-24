@@ -27,6 +27,7 @@ import fr.plbls.arpente.moteur.Pression
 import fr.plbls.arpente.moteur.Sport
 import java.io.IOException
 import kotlin.math.max
+import kotlin.math.min
 
 interface Capteurs {
     fun demarrer(recevoir: (Mesure) -> Unit)
@@ -98,7 +99,7 @@ class CapteursAndroid(private val contexte: Context, private val sport: Sport, p
         val fiable = !position.hasSpeedAccuracy() || position.speedAccuracyMetersPerSecond < 3
         recevoir(
             PositionGps(
-                tempsMs = horloge.convertir(position.elapsedRealtimeNanos),
+                tempsMs = min(horloge.convertir(position.elapsedRealtimeNanos), horloge.maintenantMs()),
                 latitude = position.latitude,
                 longitude = position.longitude,
                 precisionM = if (position.hasAccuracy()) position.accuracy.toDouble() else 100.0,
