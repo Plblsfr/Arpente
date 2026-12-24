@@ -179,7 +179,7 @@ class ServiceEnregistrement : Service() {
             NotificationChannel(CANAL, getString(R.string.canal_enregistrement), NotificationManager.IMPORTANCE_LOW),
         )
         val constructeur = NotificationCompat.Builder(this, CANAL)
-            .setSmallIcon(R.drawable.ic_trace)
+            .setSmallIcon(R.drawable.ic_notification)
             .setColor(getColor(R.color.balise))
             .setContentIntent(ouvrirApp(this))
             .setOngoing(true)

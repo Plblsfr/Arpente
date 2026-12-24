@@ -76,7 +76,7 @@ fun alerter(contexte: Context, texte: String) {
     notifications.notify(
         ALERTE_ID,
         NotificationCompat.Builder(contexte, CANAL_ALERTE)
-            .setSmallIcon(R.drawable.ic_trace)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Attention à votre sortie")
             .setContentText(texte)
             .setStyle(NotificationCompat.BigTextStyle().bigText(texte))
